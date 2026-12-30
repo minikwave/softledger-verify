@@ -134,3 +134,64 @@ at the same height. No external standard text is quoted.
 | Anchor optional: no anchor → `RECONCILED`; matching anchor → `SETTLED`; mismatch → `HOLD` | `crossChainReceiptPayloadHash`, `ANCHOR_AGREEMENT` | `official-usdc-matching-anchor-settles`, `anchor-mismatch-holds`, `anchor-not-final-holds` |
 | `INDETERMINATE` is `HOLD`, never `FAILED` | finality branch | `indeterminate-finality-holds-not-failed` |
 | Forbidden claims / bad shape → `NOT_EVALUABLE` | `validateCrossChainReceipt` | `bridge-claim-not-evaluable`, `fund-movement-claim-not-evaluable`, `settlement-correlation-mismatch-not-evaluable` |
+
+## MPP expected recipient binding — `src/mpp-binding.js`
+
+Source: `tempoxyz/mpp-specs` PR #451 (expected recipient for an automated
+client), which built on issue #432 and the per-payment-method record key.
+
+| Rule | Code | Vector |
+|---|---|---|
+| Record key is the exact triple `(realm, paymentMethod, network)` | `bindingKeyOf`, `selectPriorRecord` | `key-separated-payment-method-is-first-payment` |
+| Recipient recorded at an earlier payment to the same key must be unchanged | `sameRecipient` (EVM case-insensitive; otherwise exact) | `later-payment-matches-record`, `recipient-differs-from-record` |
+| Split recipients must match each recorded split recipient | `splitRecipientsMatch` | `split-recipient-mismatch` |
+| Method-specific state at the address must be unchanged; for an upgradeable proxy the implementation sits in a storage slot, so the state comparison catches a swap the bytecode comparison would miss | `assessMethodSpecificState` | `proxy-implementation-swap` |
+| A check that could not be completed is not a match | `STATE_OBSERVATION_INCOMPLETE`, `PUBLISHED_BINDING_LOOKUP_INCOMPLETE`, `METHOD_STATE_NOT_RECORDED` | `state-observation-incomplete`, `published-lookup-incomplete`, `method-state-missing-at-record` |
+| A record published outside the challenge naming another recipient is not expected | `assessPublishedBindings` | `published-names-other-recipient` |
+| First payment: a published record must **name** the recipient (existence alone is not enough) | `require-published-binding` branch | `first-payment-binding-names-recipient`, `first-payment-binding-names-different-recipient`, `first-payment-no-binding` |
+| First payment: pay within the amount limit and record, or ask a person | `record-within-limit`, `ask-person` branches | `first-payment-within-limit`, `first-payment-over-limit`, `first-payment-ask-person` |
+| A declined recipient produces no credential | `credential: "NOT_PERMITTED"` unless `EXPECTED` | all non-`EXPECTED` rows |
+
+## NTI revocation promptness — `src/nti-revocation-promptness.js`
+
+Source: the W3C AI Agent Protocol Community Group thread on mid-task halts —
+the proposal to keep promptness as a separate, explicitly versioned profile
+(`nti.revocation.promptness/1`) while ordering and post-application rules stay
+independent.
+
+| Rule | Code | Vector |
+|---|---|---|
+| Profile identifier is exactly `nti.revocation.promptness/1` | `NTI_PROMPTNESS_PROFILE` | `unsupported-profile` |
+| Ordering prerequisite: commit, quorum and authenticated verifier position (identity, epoch, sequence); unknown order → `NOT_EVALUABLE` | `orderingEstablishedFrom`, `normalizePosition` | `ordering-commit-missing`, `ordering-quorum-missing`, `unknown-order-with-zero-delay`, `position-missing`, `position-scope-mismatch` |
+| `received_at` / `applied_at` missing → `NOT_EVALUABLE`, `delayMs: null`, never zero delay | `parseTime`, `TIME_MISSING` | `received-at-missing`, `applied-at-missing` |
+| Invalid time or `applied_at` before `received_at` → `NOT_EVALUABLE` | `TIME_INVALID`, `APPLIED_BEFORE_RECEIVED` | `time-invalid`, `applied-before-received` |
+| Within bound (inclusive) → `PASS`; over bound → `FAIL` on this layer only | `evaluateRevocationPromptness` | `within-delay-bound`, `exactly-at-bound`, `over-bound` |
+| No bound named → at most `ALLOW_CONDITIONAL`; invalid bound → `NOT_EVALUABLE` | `normalizeDelayBound` | `no-bound-named`, `invalid-bound` |
+| `applied_at` source is the authenticated verifier position; delay is verifier-reported | `appliedAtSource`, `delaySource` | all rows |
+
+## End-of-block anchor — `src/block-snapshot.js`
+
+Source: `propeller-heads/tycho` #1358 — full storage snapshots read
+`debug_storageRangeAt(hash(N), txIndex = 0)` (block-start state) while code
+and balance were read at the end of block N.
+
+| Rule | Code | Vector |
+|---|---|---|
+| End-of-block storage anchor is `(hash(N+1), txIndex 0)` | `resolveEndOfBlockAnchor` | `end-of-block-anchor.v1.json` snapshotBlock / nextBlock |
+| Block N+1 unavailable (chain head, reader failure) → `NEXT_BLOCK_UNAVAILABLE`, never fall back to block N | `resolveEndOfBlockAnchor` | test `a missing next block fails closed` |
+| Classic `(hash(N), txIndex 0)` anchor is `STATE_TIME_MISMATCH` | `isValidEndOfBlockAnchor`, `assertEndOfBlockAnchor` | `classicBlockStartAnchor` |
+| One N+1 lookup per `(network, blockNumber)` across a batch, bounded cache, failed lookup evicted | `createEndOfBlockAnchorResolver` | test `the resolver shares one N+1 lookup` |
+
+## Bounded wait — `src/bounded-wait.js`
+
+Design input: a `/query` endpoint that waited for a concurrency permit without
+a bound and abandoned queries that kept holding permits until timeout
+(`tempoxyz/tidx` #500).
+
+| Rule | Code |
+|---|---|
+| Every permit wait needs a positive finite `timeoutMs`; unbounded waits throw | `assertBoundedTimeoutMs` |
+| Check the request before taking a permit | `acquirePermitAfterCheck` |
+| A saturated pool answers `TIMEOUT` after the bound | `createPermitPool` |
+| Cleanup is awaited while the permit is still held, then the permit is released | `runWithHeldPermit` |
+| Close wakes waiting callers with `CLOSED`; abort wakes them with `ABORTED` | `pool.close`, `AbortSignal` |

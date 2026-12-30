@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://softledger-verify.local/schemas/mpp-binding-verdict.v1.schema.json",
+  "title": "MPP expected recipient binding verdict v1",
+  "description": "Output of the offline expected-recipient evaluator. EXPECTED is the only decision that permits a credential; a check that could not be completed is NOT_EVALUABLE, never EXPECTED.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "decision",
+    "expected",
+    "payable",
+    "credential",
+    "basis",
+    "reason",
+    "key",
+    "firstPayment",
+    "checks"
+  ],
+  "properties": {
+    "schema": { "const": "softledger.mpp-binding-verdict.v1" },
+    "decision": { "enum": ["EXPECTED", "NOT_EXPECTED", "NOT_EVALUABLE"] },
+    "expected": { "type": "boolean" },
+    "payable": { "type": "boolean" },
+    "credential": { "enum": ["PERMITTED", "NOT_PERMITTED"] },
+    "basis": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "enum": [
+            "PRIOR_PAYMENT_RECORD",
+            "FIRST_PAYMENT_PUBLISHED_BINDING",
+            "FIRST_PAYMENT_WITHIN_LIMIT"
+          ]
+        }
+      ]
+    },
+    "reason": { "type": "string", "minLength": 1 },
+    "key": { "type": ["string", "null"] },
+    "firstPayment": { "type": "boolean" },
+    "matchedPaymentId": { "type": ["string", "null"] },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record",
+        "recipient",
+        "splitRecipients",
+        "methodSpecificState",
+        "publishedBindings",
+        "amount"
+      ],
+      "properties": {
+        "record": { "type": "string" },
+        "recipient": { "type": "string" },
+        "splitRecipients": { "type": "string" },
+        "methodSpecificState": { "type": "string" },
+        "publishedBindings": { "type": "string" },
+        "amount": { "type": "string" }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "decision": { "const": "EXPECTED" } } },
+      "then": {
+        "properties": {
+          "expected": { "const": true },
+          "payable": { "const": true },
+          "credential": { "const": "PERMITTED" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "decision": { "enum": ["NOT_EXPECTED", "NOT_EVALUABLE"] } } },
+      "then": {
+        "properties": {
+          "expected": { "const": false },
+          "payable": { "const": false },
+          "credential": { "const": "NOT_PERMITTED" }
+        }
+      }
+    }
+  ]
+}

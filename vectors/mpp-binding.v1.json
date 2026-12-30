@@ -1,0 +1,550 @@
+{
+  "schema": "softledger-verify.mpp-binding-vector.v1",
+  "source": {
+    "topic": "tempoxyz/mpp-specs PR #451 and issue #432 — expected recipient for an automated client",
+    "note": "Synthetic records and addresses only. The evaluation in src/mpp-binding.js reproduces every row. A check that could not be completed is never EXPECTED."
+  },
+  "semantics": {
+    "decision": [
+      "EXPECTED",
+      "NOT_EXPECTED",
+      "NOT_EVALUABLE"
+    ],
+    "key": "(realm, paymentMethod, network) — every part separate",
+    "credential": "PERMITTED only when decision is EXPECTED; a declined recipient produces no credential"
+  },
+  "vectors": [
+    {
+      "id": "later-payment-matches-record",
+      "title": "Same key, same recipient, unchanged method-specific state, no conflicting published record",
+      "input": {
+        "realm": "https://merchant.example",
+        "paymentMethod": "evm-charge",
+        "network": "eip155:8453",
+        "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "splitRecipients": [],
+        "priorRecords": [
+          {
+            "realm": "https://merchant.example",
+            "paymentMethod": "evm-charge",
+            "network": "eip155:8453",
+            "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "methodSpecificState": {
+              "codeHash": "0xaaaa",
+              "implementation": "0x1111"
+            },
+            "paymentId": "pay-0001",
+            "recordedAt": "2026-12-29T10:00:00Z"
+          }
+        ],
+        "methodState": {
+          "completed": true,
+          "value": {
+            "implementation": "0x1111",
+            "codeHash": "0xaaaa"
+          }
+        },
+        "publishedBindings": {
+          "completed": true,
+          "records": [
+            {
+              "source": "dns",
+              "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "decision": "EXPECTED",
+        "reason": "MATCHES_RECORDED_RECIPIENT",
+        "basis": "PRIOR_PAYMENT_RECORD",
+        "firstPayment": false,
+        "credential": "PERMITTED"
+      }
+    },
+    {
+      "id": "key-separated-payment-method-is-first-payment",
+      "title": "A record under another payment method does not vouch for this key",
+      "input": {
+        "realm": "https://merchant.example",
+        "paymentMethod": "evm-charge",
+        "network": "eip155:8453",
+        "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "priorRecords": [
+          {
+            "realm": "https://merchant.example",
+            "paymentMethod": "evm-session",
+            "network": "eip155:8453",
+            "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "methodSpecificState": {
+              "codeHash": "0xaaaa"
+            }
+          }
+        ],
+        "firstPaymentPolicy": "require-published-binding",
+        "publishedBindings": {
+          "completed": true,
+          "records": [
+            {
+              "source": "dns",
+              "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "decision": "EXPECTED",
+        "reason": "FIRST_PAYMENT_PUBLISHED_BINDING_NAMES_RECIPIENT",
+        "basis": "FIRST_PAYMENT_PUBLISHED_BINDING",
+        "firstPayment": true,
+        "credential": "PERMITTED"
+      }
+    },
+    {
+      "id": "proxy-implementation-swap",
+      "title": "Proxy bytecode hash unchanged but the implementation slot changed — state comparison catches it",
+      "input": {
+        "realm": "https://merchant.example",
+        "paymentMethod": "evm-charge",
+        "network": "eip155:8453",
+        "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "priorRecords": [
+          {
+            "realm": "https://merchant.example",
+            "paymentMethod": "evm-charge",
+            "network": "eip155:8453",
+            "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "methodSpecificState": {
+              "codeHash": "0xaaaa",
+              "implementation": "0x1111"
+            }
+          }
+        ],
+        "methodState": {
+          "completed": true,
+          "value": {
+            "codeHash": "0xaaaa",
+            "implementation": "0x2222"
+          }
+        },
+        "publishedBindings": {
+          "completed": true,
+          "records": []
+        }
+      },
+      "expect": {
+        "decision": "NOT_EXPECTED",
+        "reason": "METHOD_SPECIFIC_STATE_CHANGED",
+        "basis": null,
+        "firstPayment": false,
+        "credential": "NOT_PERMITTED"
+      }
+    },
+    {
+      "id": "state-observation-incomplete",
+      "title": "An uncompleted method-state lookup is not a match",
+      "input": {
+        "realm": "https://merchant.example",
+        "paymentMethod": "evm-charge",
+        "network": "eip155:8453",
+        "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "priorRecords": [
+          {
+            "realm": "https://merchant.example",
+            "paymentMethod": "evm-charge",
+            "network": "eip155:8453",
+            "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "methodSpecificState": {
+              "codeHash": "0xaaaa"
+            }
+          }
+        ],
+        "methodState": {
+          "completed": false,
+          "reason": "reader_unavailable"
+        },
+        "publishedBindings": {
+          "completed": true,
+          "records": []
+        }
+      },
+      "expect": {
+        "decision": "NOT_EVALUABLE",
+        "reason": "STATE_OBSERVATION_INCOMPLETE",
+        "basis": null,
+        "firstPayment": false,
+        "credential": "NOT_PERMITTED"
+      }
+    },
+    {
+      "id": "published-lookup-incomplete",
+      "title": "An incomplete published-record lookup is not a match",
+      "input": {
+        "realm": "https://merchant.example",
+        "paymentMethod": "evm-charge",
+        "network": "eip155:8453",
+        "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "priorRecords": [
+          {
+            "realm": "https://merchant.example",
+            "paymentMethod": "evm-charge",
+            "network": "eip155:8453",
+            "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "methodSpecificState": {
+              "codeHash": "0xaaaa"
+            }
+          }
+        ],
+        "methodState": {
+          "completed": true,
+          "value": {
+            "codeHash": "0xaaaa"
+          }
+        },
+        "publishedBindings": {
+          "completed": false
+        }
+      },
+      "expect": {
+        "decision": "NOT_EVALUABLE",
+        "reason": "PUBLISHED_BINDING_LOOKUP_INCOMPLETE",
+        "basis": null,
+        "firstPayment": false,
+        "credential": "NOT_PERMITTED"
+      }
+    },
+    {
+      "id": "published-names-other-recipient",
+      "title": "A published record naming another recipient is not expected",
+      "input": {
+        "realm": "https://merchant.example",
+        "paymentMethod": "evm-charge",
+        "network": "eip155:8453",
+        "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "priorRecords": [
+          {
+            "realm": "https://merchant.example",
+            "paymentMethod": "evm-charge",
+            "network": "eip155:8453",
+            "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "methodSpecificState": {
+              "codeHash": "0xaaaa"
+            }
+          }
+        ],
+        "methodState": {
+          "completed": true,
+          "value": {
+            "codeHash": "0xaaaa"
+          }
+        },
+        "publishedBindings": {
+          "completed": true,
+          "records": [
+            {
+              "source": "dns",
+              "recipient": "0x3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "decision": "NOT_EXPECTED",
+        "reason": "PUBLISHED_BINDING_NAMES_OTHER_RECIPIENT",
+        "basis": null,
+        "firstPayment": false,
+        "credential": "NOT_PERMITTED"
+      }
+    },
+    {
+      "id": "first-payment-binding-names-different-recipient",
+      "title": "First payment: a published record that exists but names another recipient is not enough",
+      "input": {
+        "realm": "https://merchant.example",
+        "paymentMethod": "evm-charge",
+        "network": "eip155:8453",
+        "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "priorRecords": [],
+        "firstPaymentPolicy": "require-published-binding",
+        "publishedBindings": {
+          "completed": true,
+          "records": [
+            {
+              "source": "dns",
+              "recipient": "0x3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "decision": "NOT_EXPECTED",
+        "reason": "PUBLISHED_BINDING_NAMES_OTHER_RECIPIENT",
+        "basis": null,
+        "firstPayment": true,
+        "credential": "NOT_PERMITTED"
+      }
+    },
+    {
+      "id": "first-payment-binding-names-recipient",
+      "title": "First payment: a published record naming this recipient is expected",
+      "input": {
+        "realm": "https://merchant.example",
+        "paymentMethod": "evm-charge",
+        "network": "eip155:8453",
+        "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "priorRecords": [],
+        "firstPaymentPolicy": "require-published-binding",
+        "publishedBindings": {
+          "completed": true,
+          "records": [
+            {
+              "source": "onchain-identity",
+              "recipient": "0x2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "decision": "EXPECTED",
+        "reason": "FIRST_PAYMENT_PUBLISHED_BINDING_NAMES_RECIPIENT",
+        "basis": "FIRST_PAYMENT_PUBLISHED_BINDING",
+        "firstPayment": true,
+        "credential": "PERMITTED"
+      }
+    },
+    {
+      "id": "first-payment-no-binding",
+      "title": "First payment: a completed lookup with no record naming the recipient declines",
+      "input": {
+        "realm": "https://merchant.example",
+        "paymentMethod": "evm-charge",
+        "network": "eip155:8453",
+        "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "priorRecords": [],
+        "firstPaymentPolicy": "require-published-binding",
+        "publishedBindings": {
+          "completed": true,
+          "records": []
+        }
+      },
+      "expect": {
+        "decision": "NOT_EXPECTED",
+        "reason": "NO_PUBLISHED_BINDING_NAMES_RECIPIENT",
+        "basis": null,
+        "firstPayment": true,
+        "credential": "NOT_PERMITTED"
+      }
+    },
+    {
+      "id": "first-payment-within-limit",
+      "title": "First payment: within the amount limit and record the recipient",
+      "input": {
+        "realm": "https://merchant.example",
+        "paymentMethod": "evm-charge",
+        "network": "eip155:8453",
+        "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "priorRecords": [],
+        "firstPaymentPolicy": "record-within-limit",
+        "amountMinor": "5000000",
+        "amountLimitMinor": "10000000"
+      },
+      "expect": {
+        "decision": "EXPECTED",
+        "reason": "FIRST_PAYMENT_WITHIN_LIMIT",
+        "basis": "FIRST_PAYMENT_WITHIN_LIMIT",
+        "firstPayment": true,
+        "credential": "PERMITTED"
+      }
+    },
+    {
+      "id": "first-payment-over-limit",
+      "title": "First payment: above the amount limit declines",
+      "input": {
+        "realm": "https://merchant.example",
+        "paymentMethod": "evm-charge",
+        "network": "eip155:8453",
+        "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "priorRecords": [],
+        "firstPaymentPolicy": "record-within-limit",
+        "amountMinor": "10000001",
+        "amountLimitMinor": "10000000"
+      },
+      "expect": {
+        "decision": "NOT_EXPECTED",
+        "reason": "FIRST_PAYMENT_AMOUNT_EXCEEDS_LIMIT",
+        "basis": null,
+        "firstPayment": true,
+        "credential": "NOT_PERMITTED"
+      }
+    },
+    {
+      "id": "first-payment-ask-person",
+      "title": "First payment: the ask-a-person policy holds and permits no credential",
+      "input": {
+        "realm": "https://merchant.example",
+        "paymentMethod": "evm-charge",
+        "network": "eip155:8453",
+        "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "priorRecords": [],
+        "firstPaymentPolicy": "ask-person"
+      },
+      "expect": {
+        "decision": "NOT_EVALUABLE",
+        "reason": "FIRST_PAYMENT_REQUIRES_PERSON",
+        "basis": null,
+        "firstPayment": true,
+        "credential": "NOT_PERMITTED"
+      }
+    },
+    {
+      "id": "prior-record-conflict",
+      "title": "Earlier records for the same key disagree on the recipient",
+      "input": {
+        "realm": "https://merchant.example",
+        "paymentMethod": "evm-charge",
+        "network": "eip155:8453",
+        "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "priorRecords": [
+          {
+            "realm": "https://merchant.example",
+            "paymentMethod": "evm-charge",
+            "network": "eip155:8453",
+            "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "methodSpecificState": {
+              "codeHash": "0xaaaa"
+            }
+          },
+          {
+            "realm": "https://merchant.example",
+            "paymentMethod": "evm-charge",
+            "network": "eip155:8453",
+            "recipient": "0x3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b",
+            "methodSpecificState": {
+              "codeHash": "0xbbbb"
+            }
+          }
+        ],
+        "methodState": {
+          "completed": true,
+          "value": {
+            "codeHash": "0xaaaa"
+          }
+        }
+      },
+      "expect": {
+        "decision": "NOT_EVALUABLE",
+        "reason": "PRIOR_RECORD_CONFLICT",
+        "basis": null,
+        "firstPayment": false,
+        "credential": "NOT_PERMITTED"
+      }
+    },
+    {
+      "id": "split-recipient-mismatch",
+      "title": "A split recipient differs from the recorded splits",
+      "input": {
+        "realm": "https://merchant.example",
+        "paymentMethod": "evm-charge",
+        "network": "eip155:8453",
+        "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "splitRecipients": [
+          "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+          "0x4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c"
+        ],
+        "priorRecords": [
+          {
+            "realm": "https://merchant.example",
+            "paymentMethod": "evm-charge",
+            "network": "eip155:8453",
+            "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "splitRecipients": [
+              "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+              "0x3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b"
+            ],
+            "methodSpecificState": {
+              "codeHash": "0xaaaa"
+            }
+          }
+        ],
+        "methodState": {
+          "completed": true,
+          "value": {
+            "codeHash": "0xaaaa"
+          }
+        }
+      },
+      "expect": {
+        "decision": "NOT_EXPECTED",
+        "reason": "SPLIT_RECIPIENT_DIFFERS_FROM_RECORD",
+        "basis": null,
+        "firstPayment": false,
+        "credential": "NOT_PERMITTED"
+      }
+    },
+    {
+      "id": "recipient-differs-from-record",
+      "title": "The recipient presented now differs from the recorded recipient",
+      "input": {
+        "realm": "https://merchant.example",
+        "paymentMethod": "evm-charge",
+        "network": "eip155:8453",
+        "recipient": "0x5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d",
+        "priorRecords": [
+          {
+            "realm": "https://merchant.example",
+            "paymentMethod": "evm-charge",
+            "network": "eip155:8453",
+            "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+            "methodSpecificState": {
+              "codeHash": "0xaaaa"
+            }
+          }
+        ],
+        "methodState": {
+          "completed": true,
+          "value": {
+            "codeHash": "0xaaaa"
+          }
+        }
+      },
+      "expect": {
+        "decision": "NOT_EXPECTED",
+        "reason": "RECIPIENT_DIFFERS_FROM_RECORD",
+        "basis": null,
+        "firstPayment": false,
+        "credential": "NOT_PERMITTED"
+      }
+    },
+    {
+      "id": "method-state-missing-at-record",
+      "title": "A prior record without method-specific state cannot establish unchanged state",
+      "input": {
+        "realm": "https://merchant.example",
+        "paymentMethod": "evm-charge",
+        "network": "eip155:8453",
+        "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "priorRecords": [
+          {
+            "realm": "https://merchant.example",
+            "paymentMethod": "evm-charge",
+            "network": "eip155:8453",
+            "recipient": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a"
+          }
+        ],
+        "methodState": {
+          "completed": true,
+          "value": {
+            "codeHash": "0xaaaa"
+          }
+        }
+      },
+      "expect": {
+        "decision": "NOT_EVALUABLE",
+        "reason": "METHOD_STATE_NOT_RECORDED",
+        "basis": null,
+        "firstPayment": false,
+        "credential": "NOT_PERMITTED"
+      }
+    }
+  ]
+}

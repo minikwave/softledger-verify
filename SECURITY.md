@@ -42,12 +42,28 @@ Examples of verdict-breaking behavior:
   conflicting orders, the same sequence with different content, an epoch gap
   without a transition record, or missing authority evidence;
 - `authorityEffectiveAt` changes a conformance verdict;
-- omitted context and explicit empty context collapse into one case identity.
+- omitted context and explicit empty context collapse into one case identity;
+- `evaluateExpectedRecipient` returns `EXPECTED` or permits a credential for a
+  recipient that differs from the record for the same key, a changed
+  method-specific state (for example a proxy implementation swap), an
+  incomplete state or published-record lookup, a published record naming
+  another recipient, or a first payment without a published record that names
+  the recipient;
+- a record made under another realm, payment method or network vouches for
+  the current payment;
+- `evaluateRevocationPromptness` returns `PASS` over an unestablished order, a
+  missing time becomes a zero delay, or a promptness `FAIL` changes
+  post-application correctness;
+- `resolveEndOfBlockAnchor` returns an anchor on block N at `txIndex` 0, or
+  falls back to block N when block N+1 is unavailable;
+- `createPermitPool` waits without a positive finite timeout, or
+  `runWithHeldPermit` releases the permit before cleanup finishes.
 
 ## Supported versions
 
 | Version | Supported |
 |---|---|
+| 0.2.x | Yes |
 | 0.1.x | Yes |
 
 ## Disclosure

@@ -45,9 +45,12 @@ export const BLOCK_SNAPSHOT_ERROR = Object.freeze({
   NETWORK_MISMATCH: "NETWORK_MISMATCH",
   BLOCK_HEADER_INVALID: "BLOCK_HEADER_INVALID",
   SNAPSHOT_CLOSED: "SNAPSHOT_CLOSED",
+  NEXT_BLOCK_UNAVAILABLE: "NEXT_BLOCK_UNAVAILABLE",
 });
 
 export const BLOCK_SNAPSHOT_SCHEMA = "softledger.block-snapshot.v1";
+export const END_OF_BLOCK_ANCHOR_SCHEMA = "softledger.end-of-block-anchor.v1";
+export const END_OF_BLOCK_ANCHOR_TX_INDEX = 0;
 export const BLOCK_SNAPSHOT_AMENDMENT_SCHEMA =
   "softledger.block-snapshot-amendment.v1";
 
@@ -593,4 +596,203 @@ export function isCompleteSourceView(view) {
       view.finalityDepth >= 0 &&
       typeof view.canonical === "boolean",
   );
+}
+
+/**
+ * End-of-block storage anchor.
+ *
+ * A full storage dump taken at the end of block N cannot be requested as
+ * `(hash(N), txIndex = 0)`: index 0 is the state BEFORE the first
+ * transaction of block N, so storage written in block N is missing while
+ * code and balance (which read the end of block N) include it. The one
+ * anchor every client agrees on is `(hash(N+1), txIndex = 0)`: the state
+ * before the first transaction of block N+1 is the state block N ended in.
+ *
+ * `resolveEndOfBlockAnchor` resolves that header and fails closed with
+ * NEXT_BLOCK_UNAVAILABLE when block N+1 does not exist yet (the snapshot
+ * block is the chain head). It never falls back to block N.
+ *
+ * @param {{ getBlock: (ref: { network: string, blockNumber?: number,
+ *                              blockHash?: string }) => any }} reader
+ * @param {{ network: string, blockNumber: number | string }} target
+ */
+export async function resolveEndOfBlockAnchor(reader, target) {
+  if (!reader || typeof reader.getBlock !== "function") {
+    throw new BlockSnapshotError(
+      BLOCK_SNAPSHOT_ERROR.BLOCK_HEADER_INVALID,
+      "block reader with getBlock() is required",
+    );
+  }
+  if (!target || !isNonEmptyString(target.network)) {
+    throw new BlockSnapshotError(
+      BLOCK_SNAPSHOT_ERROR.NETWORK_MISMATCH,
+      "target.network is required",
+    );
+  }
+  const snapshotBlockNumber = normalizeBlockNumber(target.blockNumber);
+  if (snapshotBlockNumber === null) {
+    throw new BlockSnapshotError(
+      BLOCK_SNAPSHOT_ERROR.BLOCK_HEADER_INVALID,
+      "target.blockNumber must be a non-negative integer",
+    );
+  }
+  if (snapshotBlockNumber >= Number.MAX_SAFE_INTEGER) {
+    throw new BlockSnapshotError(
+      BLOCK_SNAPSHOT_ERROR.NEXT_BLOCK_UNAVAILABLE,
+      "blockNumber has no representable next block",
+      { snapshotBlockNumber },
+    );
+  }
+  const anchorBlockNumber = snapshotBlockNumber + 1;
+  let header;
+  try {
+    header = await reader.getBlock({
+      network: target.network,
+      blockNumber: anchorBlockNumber,
+    });
+  } catch (error) {
+    throw new BlockSnapshotError(
+      BLOCK_SNAPSHOT_ERROR.NEXT_BLOCK_UNAVAILABLE,
+      `next block ${anchorBlockNumber} could not be read`,
+      {
+        snapshotBlockNumber,
+        anchorBlockNumber,
+        cause: error instanceof Error ? error.message : String(error),
+      },
+    );
+  }
+  if (!header || typeof header !== "object") {
+    throw new BlockSnapshotError(
+      BLOCK_SNAPSHOT_ERROR.NEXT_BLOCK_UNAVAILABLE,
+      `next block ${anchorBlockNumber} is not available`,
+      { snapshotBlockNumber, anchorBlockNumber },
+    );
+  }
+  if (header.network !== target.network) {
+    throw new BlockSnapshotError(
+      BLOCK_SNAPSHOT_ERROR.NETWORK_MISMATCH,
+      `header network ${String(header.network)} != requested ${target.network}`,
+      { expected: target.network, observed: header.network ?? null },
+    );
+  }
+  const blockNumber = normalizeBlockNumber(header.number);
+  if (blockNumber === null || !isNonEmptyString(header.hash)) {
+    throw new BlockSnapshotError(
+      BLOCK_SNAPSHOT_ERROR.BLOCK_HEADER_INVALID,
+      "next block header needs an integer number and a hash",
+    );
+  }
+  if (blockNumber !== anchorBlockNumber) {
+    throw new BlockSnapshotError(
+      BLOCK_SNAPSHOT_ERROR.BLOCK_NUMBER_MISMATCH,
+      `header number ${blockNumber} != requested ${anchorBlockNumber}`,
+      { expected: anchorBlockNumber, observed: blockNumber },
+    );
+  }
+  return Object.freeze({
+    schema: END_OF_BLOCK_ANCHOR_SCHEMA,
+    network: target.network,
+    snapshotBlockNumber,
+    anchorBlockNumber,
+    anchorBlockHash: header.hash,
+    txIndex: END_OF_BLOCK_ANCHOR_TX_INDEX,
+    stateTime: BLOCK_STATE_TIME.BLOCK_END,
+    canonical:
+      header.canonical === true ? true : header.canonical === false ? false : null,
+    finalityDepth: normalizeFinalityDepth(header.finalityDepth),
+  });
+}
+
+/**
+ * True only for an anchor of the shape produced by
+ * `resolveEndOfBlockAnchor`: block N+1 with txIndex 0 for snapshot block N.
+ */
+export function isValidEndOfBlockAnchor(anchor) {
+  return Boolean(
+    anchor &&
+      typeof anchor === "object" &&
+      anchor.schema === END_OF_BLOCK_ANCHOR_SCHEMA &&
+      isNonEmptyString(anchor.network) &&
+      Number.isSafeInteger(anchor.snapshotBlockNumber) &&
+      anchor.snapshotBlockNumber >= 0 &&
+      anchor.anchorBlockNumber === anchor.snapshotBlockNumber + 1 &&
+      isNonEmptyString(anchor.anchorBlockHash) &&
+      anchor.txIndex === END_OF_BLOCK_ANCHOR_TX_INDEX &&
+      anchor.stateTime === BLOCK_STATE_TIME.BLOCK_END,
+  );
+}
+
+/**
+ * Reject the classic block-start anchor: hash(N) with txIndex 0 (or any
+ * anchor that is not block N+1 with txIndex 0 for the requested snapshot
+ * block). Throws STATE_TIME_MISMATCH.
+ */
+export function assertEndOfBlockAnchor(anchor, expected = {}) {
+  const validShape = isValidEndOfBlockAnchor(anchor);
+  const sameSnapshot =
+    expected.snapshotBlockNumber === undefined ||
+    (validShape &&
+      anchor.snapshotBlockNumber === expected.snapshotBlockNumber);
+  if (!validShape || !sameSnapshot) {
+    throw new BlockSnapshotError(
+      BLOCK_SNAPSHOT_ERROR.STATE_TIME_MISMATCH,
+      "end-of-block anchor must be block N+1 with txIndex 0 (its state before the first transaction is the end of block N)",
+      {
+        expectedSnapshotBlockNumber: expected.snapshotBlockNumber ?? null,
+        anchor: anchor ?? null,
+      },
+    );
+  }
+  return true;
+}
+
+/**
+ * Resolver for end-of-block anchors that shares one N+1 header lookup per
+ * (network, blockNumber) across a batch of account dumps, with a bounded
+ * cache. A failed lookup is evicted so a later call can retry.
+ */
+export function createEndOfBlockAnchorResolver(reader, options = {}) {
+  const maxEntries = options.maxEntries ?? 64;
+  if (!Number.isInteger(maxEntries) || maxEntries < 1) {
+    throw new RangeError("maxEntries must be a positive integer");
+  }
+  const cache = new Map();
+  async function resolve(target) {
+    if (!isNonEmptyString(target?.network)) {
+      return resolveEndOfBlockAnchor(reader, target);
+    }
+    const snapshotBlockNumber = normalizeBlockNumber(target?.blockNumber);
+    if (snapshotBlockNumber === null) {
+      return resolveEndOfBlockAnchor(reader, target);
+    }
+    const cacheKey = `${target.network}:${snapshotBlockNumber}`;
+    const existing = cache.get(cacheKey);
+    if (existing) {
+      cache.delete(cacheKey);
+      cache.set(cacheKey, existing);
+      return existing;
+    }
+    while (cache.size >= maxEntries) {
+      const oldest = cache.keys().next().value;
+      cache.delete(oldest);
+    }
+    const pending = resolveEndOfBlockAnchor(reader, {
+      network: target.network,
+      blockNumber: snapshotBlockNumber,
+    }).catch((error) => {
+      cache.delete(cacheKey);
+      throw error;
+    });
+    cache.set(cacheKey, pending);
+    return pending;
+  }
+  return Object.freeze({
+    resolve,
+    clear() {
+      cache.clear();
+    },
+    stats() {
+      return { size: cache.size, maxEntries };
+    },
+  });
 }

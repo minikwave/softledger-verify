@@ -1,0 +1,41 @@
+{
+  "schema": "softledger-verify.end-of-block-anchor-vector.v1",
+  "source": {
+    "topic": "propeller-heads/tycho #1358 — full storage snapshots read block-start storage while code and balance are end-of-block",
+    "note": "Synthetic headers. The anchor of block N is the header of block N+1 with txIndex 0; when block N+1 is unavailable the lookup fails closed instead of reading block N."
+  },
+  "snapshotBlock": {
+    "network": "eip155:1",
+    "number": 25637319,
+    "hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+    "canonical": true,
+    "finalityDepth": 32
+  },
+  "nextBlock": {
+    "network": "eip155:1",
+    "number": 25637320,
+    "hash": "0x2222222222222222222222222222222222222222222222222222222222222222",
+    "parentHash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+    "canonical": true,
+    "finalityDepth": 31
+  },
+  "wrongNumberHeader": {
+    "network": "eip155:1",
+    "number": 25637319,
+    "hash": "0x3333333333333333333333333333333333333333333333333333333333333333"
+  },
+  "wrongNetworkHeader": {
+    "network": "eip155:8453",
+    "number": 25637320,
+    "hash": "0x4444444444444444444444444444444444444444444444444444444444444444"
+  },
+  "classicBlockStartAnchor": {
+    "schema": "softledger.end-of-block-anchor.v1",
+    "network": "eip155:1",
+    "snapshotBlockNumber": 25637319,
+    "anchorBlockNumber": 25637319,
+    "anchorBlockHash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+    "txIndex": 0,
+    "stateTime": "block_end"
+  }
+}

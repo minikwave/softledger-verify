@@ -13,12 +13,15 @@ export const BLOCK_SNAPSHOT_ERROR: {
   readonly NETWORK_MISMATCH: "NETWORK_MISMATCH";
   readonly BLOCK_HEADER_INVALID: "BLOCK_HEADER_INVALID";
   readonly SNAPSHOT_CLOSED: "SNAPSHOT_CLOSED";
+  readonly NEXT_BLOCK_UNAVAILABLE: "NEXT_BLOCK_UNAVAILABLE";
 };
 
 export type BlockSnapshotErrorCode =
   (typeof BLOCK_SNAPSHOT_ERROR)[keyof typeof BLOCK_SNAPSHOT_ERROR];
 
 export const BLOCK_SNAPSHOT_SCHEMA: "softledger.block-snapshot.v1";
+export const END_OF_BLOCK_ANCHOR_SCHEMA: "softledger.end-of-block-anchor.v1";
+export const END_OF_BLOCK_ANCHOR_TX_INDEX: 0;
 export const BLOCK_SNAPSHOT_AMENDMENT_SCHEMA: "softledger.block-snapshot-amendment.v1";
 
 export const BLOCK_SNAPSHOT_AMENDMENT_STATUS: {
@@ -158,3 +161,36 @@ export class BlockSnapshotLog {
 }
 
 export function isCompleteSourceView(view: unknown): view is SourceView;
+
+export type EndOfBlockAnchor = {
+  readonly schema: typeof END_OF_BLOCK_ANCHOR_SCHEMA;
+  readonly network: string;
+  readonly snapshotBlockNumber: number;
+  readonly anchorBlockNumber: number;
+  readonly anchorBlockHash: string;
+  readonly txIndex: typeof END_OF_BLOCK_ANCHOR_TX_INDEX;
+  readonly stateTime: "block_end";
+  readonly canonical: boolean | null;
+  readonly finalityDepth: number | null;
+};
+
+export function resolveEndOfBlockAnchor(
+  reader: BlockReader,
+  target: { network: string; blockNumber: number | string },
+): Promise<EndOfBlockAnchor>;
+
+export function isValidEndOfBlockAnchor(anchor: unknown): anchor is EndOfBlockAnchor;
+
+export function assertEndOfBlockAnchor(
+  anchor: unknown,
+  expected?: { snapshotBlockNumber?: number },
+): true;
+
+export function createEndOfBlockAnchorResolver(
+  reader: BlockReader,
+  options?: { maxEntries?: number },
+): {
+  resolve(target: { network: string; blockNumber: number | string }): Promise<EndOfBlockAnchor>;
+  clear(): void;
+  stats(): { size: number; maxEntries: number };
+};

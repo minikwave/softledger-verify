@@ -1,7 +1,7 @@
 {
   "name": "@softledgers/verify",
-  "version": "0.1.0",
-  "description": "Dependency-free verification primitives for agent payments: x402 settlement reference and payTo readiness, WIMSE attempt receipts, W3C NOT_EVALUABLE authority-order verdicts, CFRG ML-DSA context vectors, the SoftLedger finality profile, block snapshots, the settlement asset officiality guard and the cross-chain receipt.",
+  "version": "0.2.0",
+  "description": "Dependency-free verification primitives for agent payments: x402 settlement reference and payTo readiness, MPP expected-recipient binding, WIMSE attempt receipts, W3C NOT_EVALUABLE authority-order verdicts, nti.revocation.promptness/1, CFRG ML-DSA context vectors, the SoftLedger finality profile, block snapshots with an end-of-block N+1 anchor guard, the settlement asset officiality guard, the cross-chain receipt and a deadline-bounded permit pool.",
   "type": "module",
   "license": "Apache-2.0",
   "engines": {
@@ -19,6 +19,9 @@
     "./block-snapshot": "./src/block-snapshot.js",
     "./settlement-asset": "./src/settlement-asset.js",
     "./cross-chain-receipt": "./src/cross-chain-receipt.js",
+    "./mpp-binding": "./src/mpp-binding.js",
+    "./nti-revocation-promptness": "./src/nti-revocation-promptness.js",
+    "./bounded-wait": "./src/bounded-wait.js",
     "./vectors/*": "./vectors/*",
     "./package.json": "./package.json"
   },
@@ -42,6 +45,9 @@
     "verification",
     "ml-dsa",
     "cross-chain-receipt",
-    "conformance"
+    "conformance",
+    "mpp",
+    "agent-payments-verification",
+    "promptness"
   ]
 }

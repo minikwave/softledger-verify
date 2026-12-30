@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://softledger-verify.local/schemas/nti-revocation-promptness-verdict.v1.schema.json",
+  "title": "NTI revocation promptness verdict v1 (nti.revocation.promptness/1)",
+  "description": "Output of the separate promptness layer. Promptness is evaluated only where ordering is established; a missing time is null delay, never zero. FAIL applies to this layer only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "profile",
+    "layer",
+    "verdict",
+    "pass",
+    "fail",
+    "conditional",
+    "reason",
+    "orderingEstablished",
+    "receivedAt",
+    "appliedAt",
+    "appliedAtSource",
+    "delayMs",
+    "delayBoundSeconds",
+    "delayBoundMs",
+    "position",
+    "delaySource",
+    "postApplicationCorrectness",
+    "independentOfApplicationRules",
+    "layerOnly",
+    "actionable"
+  ],
+  "properties": {
+    "schema": { "const": "softledger.nti-revocation-promptness-verdict.v1" },
+    "profile": { "type": "string" },
+    "layer": { "const": "promptness" },
+    "verdict": {
+      "enum": ["PASS", "FAIL", "NOT_EVALUABLE", "ALLOW_CONDITIONAL"]
+    },
+    "pass": { "type": "boolean" },
+    "fail": { "type": "boolean" },
+    "conditional": { "type": "boolean" },
+    "reason": { "type": "string", "minLength": 1 },
+    "orderingEstablished": { "type": "boolean" },
+    "receivedAt": { "type": ["string", "null"] },
+    "appliedAt": { "type": ["string", "null"] },
+    "appliedAtSource": {
+      "enum": ["AUTHENTICATED_VERIFIER_POSITION", null]
+    },
+    "delayMs": { "type": ["number", "null"] },
+    "delayBoundSeconds": { "type": ["number", "null"] },
+    "delayBoundMs": { "type": ["number", "null"] },
+    "position": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["verifierIdentity", "epoch", "sequence"],
+          "properties": {
+            "verifierIdentity": { "type": "string", "minLength": 1 },
+            "epoch": { "type": ["string", "number"] },
+            "sequence": { "type": "integer", "minimum": 0 },
+            "contentHash": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    },
+    "delaySource": { "const": "VERIFIER_REPORTED" },
+    "postApplicationCorrectness": { "const": "NOT_EVALUATED_HERE" },
+    "independentOfApplicationRules": { "const": true },
+    "layerOnly": { "type": "boolean" },
+    "actionable": { "const": false }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "verdict": { "const": "PASS" } } },
+      "then": {
+        "properties": {
+          "pass": { "const": true },
+          "fail": { "const": false },
+          "conditional": { "const": false },
+          "orderingEstablished": { "const": true }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "verdict": { "const": "FAIL" } } },
+      "then": {
+        "properties": {
+          "pass": { "const": false },
+          "fail": { "const": true },
+          "conditional": { "const": false },
+          "layerOnly": { "const": true },
+          "orderingEstablished": { "const": true }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "verdict": { "const": "NOT_EVALUABLE" } } },
+      "then": {
+        "properties": {
+          "pass": { "const": false },
+          "fail": { "const": false },
+          "conditional": { "const": false },
+          "layerOnly": { "const": false }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "verdict": { "const": "ALLOW_CONDITIONAL" } } },
+      "then": {
+        "properties": {
+          "pass": { "const": false },
+          "fail": { "const": false },
+          "conditional": { "const": true },
+          "orderingEstablished": { "const": true }
+        }
+      }
+    }
+  ]
+}

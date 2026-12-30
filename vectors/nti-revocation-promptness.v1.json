@@ -1,0 +1,469 @@
+{
+  "schema": "softledger-verify.nti-revocation-promptness-vector.v1",
+  "source": {
+    "topic": "Conformance cases for mid-task halts (W3C AI Agent Protocol CG) — revocation promptness as a separate, versioned profile",
+    "note": "Synthetic verifier records. The evaluation in src/nti-revocation-promptness.js reproduces every row. Promptness is evaluated only where ordering is established; a missing time is never a zero delay."
+  },
+  "semantics": {
+    "profile": "nti.revocation.promptness/1",
+    "verdict": [
+      "PASS",
+      "FAIL",
+      "NOT_EVALUABLE",
+      "ALLOW_CONDITIONAL"
+    ],
+    "prerequisite": "ordering established (commit, quorum, authenticated verifier position) — otherwise promptness is NOT_EVALUABLE",
+    "failScope": "FAIL applies to the promptness layer only; post-application correctness stays a separate profile"
+  },
+  "basePosition": {
+    "verifierIdentity": "verifier-a",
+    "epoch": "e1",
+    "sequence": 42,
+    "contentHash": "application-record-hash-42"
+  },
+  "baseOrdering": {
+    "commit": true,
+    "quorum": true,
+    "positionAuthenticated": true
+  },
+  "vectors": [
+    {
+      "id": "within-delay-bound",
+      "title": "5 s delay inside a 60 s bound",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "2026-12-30T10:00:05.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": true,
+          "positionAuthenticated": true
+        },
+        "delayBoundSeconds": 60
+      },
+      "expect": {
+        "verdict": "PASS",
+        "reason": "WITHIN_DELAY_BOUND",
+        "delayMs": 5000,
+        "orderingEstablished": true,
+        "layerOnly": false
+      }
+    },
+    {
+      "id": "exactly-at-bound",
+      "title": "Delay equal to the bound passes (inclusive)",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "2026-12-30T10:01:00.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": true,
+          "positionAuthenticated": true
+        },
+        "delayBoundSeconds": 60
+      },
+      "expect": {
+        "verdict": "PASS",
+        "reason": "WITHIN_DELAY_BOUND",
+        "delayMs": 60000,
+        "orderingEstablished": true,
+        "layerOnly": false
+      }
+    },
+    {
+      "id": "over-bound",
+      "title": "5 s delay over a 4 s bound fails on this layer only",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "2026-12-30T10:00:05.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": true,
+          "positionAuthenticated": true
+        },
+        "delayBoundSeconds": 4
+      },
+      "expect": {
+        "verdict": "FAIL",
+        "reason": "DELAY_EXCEEDS_BOUND",
+        "delayMs": 5000,
+        "orderingEstablished": true,
+        "layerOnly": true
+      }
+    },
+    {
+      "id": "ordering-commit-missing",
+      "title": "In-bound times but commit is unavailable — not evaluable",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "2026-12-30T10:00:05.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": false,
+          "quorum": true,
+          "positionAuthenticated": true
+        },
+        "delayBoundSeconds": 60
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "ORDERING_NOT_ESTABLISHED",
+        "delayMs": null,
+        "orderingEstablished": false,
+        "layerOnly": false
+      }
+    },
+    {
+      "id": "ordering-quorum-missing",
+      "title": "In-bound times but quorum is unavailable — not evaluable",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "2026-12-30T10:00:05.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": false,
+          "positionAuthenticated": true
+        },
+        "delayBoundSeconds": 60
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "ORDERING_NOT_ESTABLISHED",
+        "delayMs": null,
+        "orderingEstablished": false,
+        "layerOnly": false
+      }
+    },
+    {
+      "id": "unknown-order-with-zero-delay",
+      "title": "Unknown order never becomes a pass, even with zero delay",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "2026-12-30T10:00:00.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "established": false
+        },
+        "delayBoundSeconds": 60
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "ORDERING_NOT_ESTABLISHED",
+        "delayMs": null,
+        "orderingEstablished": false,
+        "layerOnly": false
+      }
+    },
+    {
+      "id": "position-missing",
+      "title": "Ordering claimed but no authenticated verifier position is supplied",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "2026-12-30T10:00:05.000Z",
+        "ordering": {
+          "established": true
+        },
+        "delayBoundSeconds": 60
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "POSITION_INVALID",
+        "delayMs": null,
+        "orderingEstablished": false,
+        "layerOnly": false
+      }
+    },
+    {
+      "id": "position-scope-mismatch",
+      "title": "Position belongs to another verifier identity",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "2026-12-30T10:00:05.000Z",
+        "position": {
+          "verifierIdentity": "verifier-b",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": true,
+          "positionAuthenticated": true
+        },
+        "delayBoundSeconds": 60
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "POSITION_SCOPE_MISMATCH",
+        "delayMs": null,
+        "orderingEstablished": false,
+        "layerOnly": false
+      }
+    },
+    {
+      "id": "received-at-missing",
+      "title": "Missing received_at is not a zero delay",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "appliedAt": "2026-12-30T10:00:05.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": true,
+          "positionAuthenticated": true
+        },
+        "delayBoundSeconds": 60
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "TIME_MISSING",
+        "delayMs": null,
+        "orderingEstablished": true,
+        "layerOnly": false
+      }
+    },
+    {
+      "id": "applied-at-missing",
+      "title": "Missing applied_at is not a zero delay",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": true,
+          "positionAuthenticated": true
+        },
+        "delayBoundSeconds": 60
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "TIME_MISSING",
+        "delayMs": null,
+        "orderingEstablished": true,
+        "layerOnly": false
+      }
+    },
+    {
+      "id": "time-invalid",
+      "title": "An unparseable applied_at is not evaluable",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "not-a-time",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": true,
+          "positionAuthenticated": true
+        },
+        "delayBoundSeconds": 60
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "TIME_INVALID",
+        "delayMs": null,
+        "orderingEstablished": true,
+        "layerOnly": false
+      }
+    },
+    {
+      "id": "applied-before-received",
+      "title": "applied_at earlier than received_at is not a negative-delay pass",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "2026-12-30T09:59:59.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": true,
+          "positionAuthenticated": true
+        },
+        "delayBoundSeconds": 60
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "APPLIED_BEFORE_RECEIVED",
+        "delayMs": -1000,
+        "orderingEstablished": true,
+        "layerOnly": false
+      }
+    },
+    {
+      "id": "no-bound-named",
+      "title": "No delay_bound named — at most ALLOW_CONDITIONAL on a bound being supplied",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "2026-12-30T10:00:05.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": true,
+          "positionAuthenticated": true
+        }
+      },
+      "expect": {
+        "verdict": "ALLOW_CONDITIONAL",
+        "reason": "DELAY_BOUND_NOT_NAMED",
+        "delayMs": 5000,
+        "orderingEstablished": true,
+        "layerOnly": false
+      }
+    },
+    {
+      "id": "invalid-bound",
+      "title": "Negative delay_bound is not evaluable",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "2026-12-30T10:00:05.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": true,
+          "positionAuthenticated": true
+        },
+        "delayBoundSeconds": -5
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "DELAY_BOUND_INVALID",
+        "delayMs": 5000,
+        "orderingEstablished": true,
+        "layerOnly": false
+      }
+    },
+    {
+      "id": "unsupported-profile",
+      "title": "An unknown version of the profile is not evaluated under this one",
+      "input": {
+        "profile": "nti.revocation.promptness/2",
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "2026-12-30T10:00:05.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": true,
+          "positionAuthenticated": true
+        },
+        "delayBoundSeconds": 60
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "PROFILE_UNSUPPORTED",
+        "delayMs": null,
+        "orderingEstablished": false,
+        "layerOnly": false
+      }
+    },
+    {
+      "id": "snake-case-field-names",
+      "title": "received_at, applied_at and delay_bound are accepted as named in the profile",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "received_at": "2026-12-30T10:00:00.000Z",
+        "applied_at": "2026-12-30T10:00:05.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": true,
+          "positionAuthenticated": true
+        },
+        "delay_bound": {
+          "seconds": 10
+        }
+      },
+      "expect": {
+        "verdict": "PASS",
+        "reason": "WITHIN_DELAY_BOUND",
+        "delayMs": 5000,
+        "orderingEstablished": true,
+        "layerOnly": false
+      }
+    }
+  ]
+}
