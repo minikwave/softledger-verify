@@ -1,0 +1,403 @@
+{
+  "schema": "softledger-verify.x402-settlement-reference.v1",
+  "source": {
+    "specification": "x402-specification-v2 section 5.3.3 (Settlement Reference) and section 9 (settlement_pending), PR #4913 head e3dc7aaa",
+    "packet": "public 12-row settlement-reference hardening packet (coreguard-global/CoreGuard@19ecff3d), adapted to the section 5.3.3 vocabulary: typed -> accepted",
+    "note": "Offline grader rows. Rows marked pending_clarification are derived tests for a network validity rule that the specification text does not yet state; they are kept separate from grounded rows."
+  },
+  "vocabulary": {
+    "outcome": [
+      "settled",
+      "failed",
+      "pending"
+    ],
+    "referenceGrade": [
+      "accepted",
+      "unknown",
+      "malformed",
+      "none"
+    ],
+    "hold": "true means the response is held as malformed and must not be graded settled or failed on the strength of its reference"
+  },
+  "vectors": [
+    {
+      "id": "solana-empty-caip2-reference-malformed",
+      "description": "network 'solana:' is a bare prefix, not a network. It used to enter the solana family branch and grade typed; a known family now needs a non-empty CAIP-2 reference, so the envelope holds malformed.",
+      "specRef": null,
+      "specStatus": "pending_clarification",
+      "note": "CAIP-2 network 'solana:' is a bare prefix; the spec does not yet state the network validity rule explicitly.",
+      "input": {
+        "response": {
+          "success": true,
+          "transaction": "5555555555555555555555555555555555555555555555555555555555555555555555555555555555555555",
+          "network": "solana:",
+          "reference": {
+            "type": "tx_hash",
+            "value": "5555555555555555555555555555555555555555555555555555555555555555555555555555555555555555"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "settled",
+        "errorReason": null,
+        "nonTerminal": false,
+        "referenceGrade": "malformed",
+        "gradeReason": "network_reference_invalid",
+        "checkable": false,
+        "canonicalRule": null,
+        "checkableFields": null,
+        "actionable": false,
+        "hold": true,
+        "disagreement": null
+      }
+    },
+    {
+      "id": "eip155-empty-caip2-reference-malformed",
+      "description": "The same seam on the EVM family: network 'eip155:' with a canonical 0x64 hash graded typed through the family branch. Holds malformed now.",
+      "specRef": null,
+      "specStatus": "pending_clarification",
+      "note": "CAIP-2 network 'eip155:' is a bare prefix; pending a spec sentence on network validity.",
+      "input": {
+        "response": {
+          "success": true,
+          "transaction": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "network": "eip155:",
+          "reference": {
+            "type": "tx_hash",
+            "value": "0x1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "settled",
+        "errorReason": null,
+        "nonTerminal": false,
+        "referenceGrade": "malformed",
+        "gradeReason": "network_reference_invalid",
+        "checkable": false,
+        "canonicalRule": null,
+        "checkableFields": null,
+        "actionable": false,
+        "hold": true,
+        "disagreement": null
+      }
+    },
+    {
+      "id": "hedera-empty-caip2-reference-malformed",
+      "description": "Family completeness: 'hedera:' carries no network reference either, so a mirror-node id beside it holds malformed rather than typed.",
+      "specRef": null,
+      "specStatus": "pending_clarification",
+      "note": "CAIP-2 network 'hedera:' is a bare prefix; pending a spec sentence on network validity.",
+      "input": {
+        "response": {
+          "success": true,
+          "transaction": "0.0.1001-1766188800-000000000",
+          "network": "hedera:",
+          "reference": {
+            "type": "tx_hash",
+            "value": "0.0.1001-1766188800-000000000"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "settled",
+        "errorReason": null,
+        "nonTerminal": false,
+        "referenceGrade": "malformed",
+        "gradeReason": "network_reference_invalid",
+        "checkable": false,
+        "canonicalRule": null,
+        "checkableFields": null,
+        "actionable": false,
+        "hold": true,
+        "disagreement": null
+      }
+    },
+    {
+      "id": "solana-caip2-reference-with-space-malformed",
+      "description": "A CAIP-2 reference is one non-empty segment: 'solana:main net' is not solana mainnet, and whitespace in the reference holds malformed.",
+      "specRef": null,
+      "specStatus": "pending_clarification",
+      "note": "Whitespace inside a CAIP-2 reference; pending a spec sentence on network validity.",
+      "input": {
+        "response": {
+          "success": true,
+          "transaction": "5555555555555555555555555555555555555555555555555555555555555555555555555555555555555555",
+          "network": "solana:main net",
+          "reference": {
+            "type": "tx_hash",
+            "value": "5555555555555555555555555555555555555555555555555555555555555555555555555555555555555555"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "settled",
+        "errorReason": null,
+        "nonTerminal": false,
+        "referenceGrade": "malformed",
+        "gradeReason": "network_reference_invalid",
+        "checkable": false,
+        "canonicalRule": null,
+        "checkableFields": null,
+        "actionable": false,
+        "hold": true,
+        "disagreement": null
+      }
+    },
+    {
+      "id": "solana-caip2-second-colon-malformed",
+      "description": "A second colon makes the reference ambiguous: 'solana:mainnet:extra' holds malformed instead of grading against the first segment.",
+      "specRef": null,
+      "specStatus": "pending_clarification",
+      "note": "Second colon inside a CAIP-2 reference; pending a spec sentence on network validity.",
+      "input": {
+        "response": {
+          "success": true,
+          "transaction": "5555555555555555555555555555555555555555555555555555555555555555555555555555555555555555",
+          "network": "solana:mainnet:extra",
+          "reference": {
+            "type": "tx_hash",
+            "value": "5555555555555555555555555555555555555555555555555555555555555555555555555555555555555555"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "settled",
+        "errorReason": null,
+        "nonTerminal": false,
+        "referenceGrade": "malformed",
+        "gradeReason": "network_reference_invalid",
+        "checkable": false,
+        "canonicalRule": null,
+        "checkableFields": null,
+        "actionable": false,
+        "hold": true,
+        "disagreement": null
+      }
+    },
+    {
+      "id": "commitment-empty-caip2-reference-malformed",
+      "description": "The network rule is not tx_hash-only: a commitment whose value matches its scheme pattern still holds malformed when the network reference is empty, so a malformed network never types on any reference type.",
+      "specRef": null,
+      "specStatus": "pending_clarification",
+      "note": "A commitment with a valid scheme still holds malformed when the network reference is empty.",
+      "input": {
+        "response": {
+          "success": true,
+          "transaction": "deadbeef",
+          "network": "eip155:",
+          "reference": {
+            "type": "commitment",
+            "value": "deadbeef",
+            "scheme": "hex8"
+          }
+        },
+        "knownSchemes": {
+          "hex8": "^[0-9a-f]{8}$"
+        }
+      },
+      "expect": {
+        "outcome": "settled",
+        "errorReason": null,
+        "nonTerminal": false,
+        "referenceGrade": "malformed",
+        "gradeReason": "network_reference_invalid",
+        "checkable": false,
+        "canonicalRule": null,
+        "checkableFields": null,
+        "actionable": false,
+        "hold": true,
+        "disagreement": null
+      }
+    },
+    {
+      "id": "settlement-pending-empty-transaction-malformed",
+      "description": "Section 9 says a settlement_pending response must carry a non-empty transaction. Pending beside an empty transaction used to grade pending with hold false; it holds malformed now.",
+      "specRef": "5.3.3 rule 5; section 9 settlement_pending",
+      "specStatus": "grounded",
+      "note": "A settlement_pending response MUST carry a non-empty transaction; empty holds malformed.",
+      "input": {
+        "response": {
+          "success": false,
+          "errorReason": "settlement_pending",
+          "transaction": "",
+          "network": "solana:mainnet",
+          "reference": {
+            "type": "tx_hash",
+            "value": "5555555555555555555555555555555555555555555555555555555555555555555555555555555555555555"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "pending",
+        "errorReason": "settlement_pending",
+        "nonTerminal": true,
+        "referenceGrade": "malformed",
+        "gradeReason": "settlement_pending_without_transaction",
+        "checkable": false,
+        "canonicalRule": null,
+        "checkableFields": null,
+        "actionable": false,
+        "hold": true,
+        "disagreement": null
+      }
+    },
+    {
+      "id": "settlement-pending-whitespace-transaction-malformed",
+      "description": "Follow-up from PR #4913 comment 8151430825: a whitespace-only transaction (' ') is non-empty to a strict comparison, so a pending envelope with no reference used to fall through and grade unknown with hold false. A blank transaction is not a carried transaction; it holds malformed now.",
+      "specRef": "5.3.3 rules 5-6; section 9 settlement_pending",
+      "specStatus": "grounded_with_blank_definition",
+      "note": "A blank (whitespace-only) transaction is not a carried transaction. The proposed spec sentence defines blank vs empty.",
+      "input": {
+        "response": {
+          "success": false,
+          "errorReason": "settlement_pending",
+          "transaction": " ",
+          "network": "solana:mainnet"
+        }
+      },
+      "expect": {
+        "outcome": "pending",
+        "errorReason": "settlement_pending",
+        "nonTerminal": true,
+        "referenceGrade": "malformed",
+        "gradeReason": "settlement_pending_without_transaction",
+        "checkable": false,
+        "canonicalRule": null,
+        "checkableFields": null,
+        "actionable": false,
+        "hold": true,
+        "disagreement": null
+      }
+    },
+    {
+      "id": "settled-whitespace-transaction-omitted-reference-unknown",
+      "description": "Follow-up from PR #4913 comment 8166530378: a settled envelope with only a whitespace transaction and no reference carries no transaction. The omitted-reference reason is reference_omitted_on_empty_transaction, while the grade stays unknown and hold stays false.",
+      "specRef": "5.3.3 rule 2",
+      "specStatus": "grounded",
+      "note": "An omitted reference grades unknown; a blank transaction counts as no carried transaction for the diagnostic.",
+      "input": {
+        "response": {
+          "success": true,
+          "transaction": " ",
+          "network": "eip155:84532"
+        }
+      },
+      "expect": {
+        "outcome": "settled",
+        "errorReason": null,
+        "nonTerminal": false,
+        "referenceGrade": "unknown",
+        "gradeReason": "reference_omitted_on_empty_transaction",
+        "checkable": false,
+        "canonicalRule": null,
+        "checkableFields": null,
+        "actionable": false,
+        "hold": false,
+        "disagreement": null
+      }
+    },
+    {
+      "id": "none-beside-whitespace-transaction-malformed",
+      "description": "Only the exact empty string satisfies rule 4's empty-transaction condition for none. A whitespace-only transaction is not repaired into \"\"; none beside it holds malformed as none_beside_nonempty_transaction.",
+      "specRef": "5.3.3 rule 4",
+      "specStatus": "grounded",
+      "note": "Only the exact empty string satisfies rule 4's empty-transaction condition for none.",
+      "input": {
+        "response": {
+          "success": true,
+          "transaction": " ",
+          "network": "eip155:84532",
+          "reference": {
+            "type": "none"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "settled",
+        "errorReason": null,
+        "nonTerminal": false,
+        "referenceGrade": "malformed",
+        "gradeReason": "none_beside_nonempty_transaction",
+        "checkable": false,
+        "canonicalRule": null,
+        "checkableFields": null,
+        "actionable": false,
+        "hold": true,
+        "disagreement": null
+      }
+    },
+    {
+      "id": "commitment-beside-whitespace-transaction-malformed",
+      "description": "The commitment allowance for an empty transaction is exact too: a whitespace-only legacy value is not stripped into \"\" and holds noncanonical_transaction rather than grading typed.",
+      "specRef": "5.3.3 rules 5-6",
+      "specStatus": "grounded",
+      "note": "The commitment allowance for an empty transaction is exact: a whitespace-only value is never stripped into empty.",
+      "input": {
+        "response": {
+          "success": true,
+          "transaction": " ",
+          "network": "eip155:8453",
+          "reference": {
+            "type": "commitment",
+            "value": "deadbeef",
+            "scheme": "hex8"
+          }
+        },
+        "knownSchemes": {
+          "hex8": "^[0-9a-f]{8}$"
+        }
+      },
+      "expect": {
+        "outcome": "settled",
+        "errorReason": null,
+        "nonTerminal": false,
+        "referenceGrade": "malformed",
+        "gradeReason": "noncanonical_transaction",
+        "checkable": false,
+        "canonicalRule": "commitment-scheme:hex8",
+        "checkableFields": {
+          "scheme": "hex8"
+        },
+        "actionable": false,
+        "hold": true,
+        "disagreement": null
+      }
+    },
+    {
+      "id": "settlement-pending-with-transaction-stays-pending",
+      "description": "Control on the other side of the MUST: a settlement_pending envelope that does carry a transaction still grades pending, non-terminal, not actionable and not held. Only the empty envelope is malformed.",
+      "specRef": "5.3.3 rule 6; section 9 settlement_pending",
+      "specStatus": "grounded",
+      "note": "Control: a settlement_pending envelope that carries a canonical transaction stays pending and is not held.",
+      "input": {
+        "response": {
+          "success": false,
+          "errorReason": "settlement_pending",
+          "transaction": "5555555555555555555555555555555555555555555555555555555555555555555555555555555555555555",
+          "network": "solana:mainnet",
+          "reference": {
+            "type": "tx_hash",
+            "value": "5555555555555555555555555555555555555555555555555555555555555555555555555555555555555555"
+          }
+        }
+      },
+      "expect": {
+        "outcome": "pending",
+        "errorReason": "settlement_pending",
+        "nonTerminal": true,
+        "referenceGrade": "accepted",
+        "gradeReason": "ok",
+        "checkable": true,
+        "canonicalRule": "solana-signature-base58-64bytes",
+        "checkableFields": {
+          "network": "solana:mainnet",
+          "decodedBytes": 64
+        },
+        "actionable": false,
+        "hold": false,
+        "disagreement": null
+      }
+    }
+  ]
+}

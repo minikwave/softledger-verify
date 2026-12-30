@@ -1,0 +1,215 @@
+{
+  "schema": "softledger.verify.vector.v1",
+  "module": "cross-chain-receipt",
+  "description": "One payment event spans an execution chain, an optional settlement record and an optional anchor on an evidence chain. The anchor is optional (no anchor -> RECONCILED); when present it must match the exact receipt payload hash (-> SETTLED). A TEST asset, a non-canonical block, short finality depth, INDETERMINATE finality, a pending settlement record or an anchor mismatch all HOLD. The token @receiptPayloadHash is replaced by crossChainReceiptPayloadHash(receipt) at test time.",
+  "base": {
+    "schema": "softledger.cross-chain-receipt.v1",
+    "receiptId": "rcpt_cc_1",
+    "intentId": "intent_1",
+    "execution": {
+      "network": "eip155:8453",
+      "asset": {
+        "networkId": "eip155:8453",
+        "assetId": "eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+        "symbol": "USDC",
+        "decimals": 6,
+        "officiality": "OFFICIAL",
+        "registrySource": "official-usdc-contract-registry"
+      },
+      "sourceView": {
+        "network": "eip155:8453",
+        "blockNumber": 21000000,
+        "blockHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "finalityDepth": 12,
+        "canonical": true
+      },
+      "finalityState": "SETTLED",
+      "reference": {
+        "type": "tx_hash",
+        "value": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "grade": "accepted",
+        "gradeReason": "ok",
+        "canonicalRule": "eip155-tx-hash"
+      },
+      "requiredFinalityDepth": 12,
+      "transfer": {
+        "from": "0x1111111111111111111111111111111111111111",
+        "to": "0x2222222222222222222222222222222222222222",
+        "amountMinor": "10000000",
+        "decimals": 6
+      },
+      "adapterId": "eip155:8453:evm-transfer-log"
+    },
+    "settlement": {
+      "network": "internal:settlement",
+      "provider": "settlement-provider-x",
+      "settlementId": "stl_1",
+      "status": "SETTLED",
+      "correlationId": "intent_1",
+      "recordFingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "occurredAt": "2026-12-30T00:00:00.000Z"
+    },
+    "anchor": null,
+    "fundMovementByEvidenceChain": 0,
+    "crossChainAssetTransferClaimed": false
+  },
+  "vectors": [
+    {
+      "id": "official-usdc-no-anchor-reconciles",
+      "set": {},
+      "expect": { "verdict": "RECONCILED", "settled": false, "hold": false, "reason": null }
+    },
+    {
+      "id": "official-usdc-matching-anchor-settles",
+      "set": {
+        "anchor": {
+          "network": "eip155:84532",
+          "sourceView": {
+            "network": "eip155:84532",
+            "blockNumber": 900000,
+            "blockHash": "0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "finalityDepth": 32,
+            "canonical": true
+          },
+          "finalityState": "SETTLED",
+          "anchorRef": "anchor:rcpt_cc_1",
+          "anchoredPayloadHash": "@receiptPayloadHash"
+        }
+      },
+      "expect": { "verdict": "SETTLED", "settled": true, "hold": false, "reason": null }
+    },
+    {
+      "id": "test-asset-never-settles",
+      "set": { "execution.asset.officiality": "TEST" },
+      "expect": {
+        "verdict": "HOLD",
+        "settled": false,
+        "hold": true,
+        "reason": "SETTLEMENT_ASSET_UNAVAILABLE"
+      }
+    },
+    {
+      "id": "anchor-mismatch-holds",
+      "set": {
+        "anchor": {
+          "network": "eip155:84532",
+          "sourceView": {
+            "network": "eip155:84532",
+            "blockNumber": 900000,
+            "blockHash": "0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "finalityDepth": 32,
+            "canonical": true
+          },
+          "finalityState": "SETTLED",
+          "anchorRef": "anchor:rcpt_cc_1",
+          "anchoredPayloadHash": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expect": { "verdict": "HOLD", "settled": false, "hold": true, "reason": "ANCHOR_MISMATCH" }
+    },
+    {
+      "id": "anchor-not-final-holds",
+      "set": {
+        "anchor": {
+          "network": "eip155:84532",
+          "sourceView": {
+            "network": "eip155:84532",
+            "blockNumber": 900000,
+            "blockHash": "0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "finalityDepth": 1,
+            "canonical": true
+          },
+          "finalityState": "CAPTURED",
+          "anchorRef": "anchor:rcpt_cc_1",
+          "anchoredPayloadHash": "@receiptPayloadHash"
+        }
+      },
+      "expect": { "verdict": "HOLD", "settled": false, "hold": true, "reason": "ANCHOR_NOT_FINAL" }
+    },
+    {
+      "id": "indeterminate-finality-holds-not-failed",
+      "set": { "execution.finalityState": "INDETERMINATE" },
+      "expect": {
+        "verdict": "HOLD",
+        "settled": false,
+        "hold": true,
+        "reason": "FINALITY_INDETERMINATE"
+      }
+    },
+    {
+      "id": "non-canonical-block-holds",
+      "set": { "execution.sourceView.canonical": false },
+      "expect": {
+        "verdict": "HOLD",
+        "settled": false,
+        "hold": true,
+        "reason": "SOURCE_VIEW_NOT_CANONICAL"
+      }
+    },
+    {
+      "id": "short-finality-depth-holds",
+      "set": { "execution.sourceView.finalityDepth": 3 },
+      "expect": {
+        "verdict": "HOLD",
+        "settled": false,
+        "hold": true,
+        "reason": "INSUFFICIENT_FINALITY_DEPTH"
+      }
+    },
+    {
+      "id": "reference-not-accepted-holds",
+      "set": { "execution.reference.grade": "unknown" },
+      "expect": {
+        "verdict": "HOLD",
+        "settled": false,
+        "hold": true,
+        "reason": "REFERENCE_NOT_ACCEPTED"
+      }
+    },
+    {
+      "id": "settlement-leg-pending-holds",
+      "set": { "settlement.status": "PROCESSING" },
+      "expect": {
+        "verdict": "HOLD",
+        "settled": false,
+        "hold": true,
+        "reason": "SETTLEMENT_LEG_NOT_SETTLED"
+      }
+    },
+    {
+      "id": "failed-finality-fails",
+      "set": { "execution.finalityState": "FAILED" },
+      "expect": { "verdict": "FAILED", "settled": false, "hold": false, "reason": "FINALITY_FAILED" }
+    },
+    {
+      "id": "bridge-claim-not-evaluable",
+      "set": { "crossChainAssetTransferClaimed": true },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "settled": false,
+        "hold": false,
+        "reason": "cross_chain_asset_transfer_claim_forbidden"
+      }
+    },
+    {
+      "id": "fund-movement-claim-not-evaluable",
+      "set": { "fundMovementByEvidenceChain": 1 },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "settled": false,
+        "hold": false,
+        "reason": "fund_movement_by_evidence_chain_must_be_zero"
+      }
+    },
+    {
+      "id": "settlement-correlation-mismatch-not-evaluable",
+      "set": { "settlement.correlationId": "intent_other" },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "settled": false,
+        "hold": false,
+        "reason": "settlement_correlation_mismatch"
+      }
+    }
+  ]
+}

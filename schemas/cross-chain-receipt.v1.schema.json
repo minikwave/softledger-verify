@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "softledger.cross-chain-receipt.v1.schema.json",
+  "title": "CrossChainReceiptV1",
+  "description": "One payment event with independent evidence legs on their own networks: an execution leg (required), an optional settlement record, and an optional anchor on an evidence chain. The receipt never claims a cross-chain asset transfer and never claims that the evidence chain moved funds.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "receiptId",
+    "intentId",
+    "execution",
+    "fundMovementByEvidenceChain",
+    "crossChainAssetTransferClaimed"
+  ],
+  "properties": {
+    "schema": { "const": "softledger.cross-chain-receipt.v1" },
+    "receiptId": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "intentId": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "fundMovementByEvidenceChain": {
+      "const": 0,
+      "description": "An evidence chain records proof; it never moves funds."
+    },
+    "crossChainAssetTransferClaimed": {
+      "const": false,
+      "description": "The legs are evidence of the same event, not a bridge."
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "network",
+        "asset",
+        "sourceView",
+        "finalityState",
+        "reference",
+        "requiredFinalityDepth",
+        "transfer"
+      ],
+      "properties": {
+        "kind": { "const": "EXECUTION" },
+        "network": { "type": "string", "minLength": 1 },
+        "adapterId": { "type": "string", "minLength": 1 },
+        "asset": { "$ref": "softledger.settlement-asset-descriptor.v1.schema.json" },
+        "sourceView": { "$ref": "#/$defs/sourceView" },
+        "finalityState": { "$ref": "#/$defs/finalityState" },
+        "reference": { "$ref": "#/$defs/reference" },
+        "requiredFinalityDepth": { "type": "integer", "minimum": 0 },
+        "transfer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from", "to", "amountMinor", "decimals"],
+          "properties": {
+            "from": { "type": "string", "minLength": 1 },
+            "to": { "type": "string", "minLength": 1 },
+            "amountMinor": { "type": "string", "pattern": "^[1-9][0-9]{0,77}$" },
+            "decimals": { "type": "integer", "minimum": 0, "maximum": 36 }
+          }
+        }
+      }
+    },
+    "settlement": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": [
+        "network",
+        "provider",
+        "settlementId",
+        "status",
+        "correlationId",
+        "recordFingerprint",
+        "occurredAt"
+      ],
+      "properties": {
+        "network": { "type": "string", "minLength": 1 },
+        "provider": { "type": "string", "minLength": 1 },
+        "settlementId": { "type": "string", "minLength": 1 },
+        "status": {
+          "type": "string",
+          "enum": ["REQUESTED", "PROCESSING", "SETTLED", "FAILED", "RETURNED", "UNKNOWN"]
+        },
+        "correlationId": { "type": "string", "minLength": 1 },
+        "recordFingerprint": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+        "occurredAt": { "type": "string", "format": "date-time" },
+        "reference": {
+          "oneOf": [{ "$ref": "#/$defs/reference" }, { "type": "null" }]
+        }
+      }
+    },
+    "anchor": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": [
+        "network",
+        "sourceView",
+        "finalityState",
+        "anchorRef",
+        "anchoredPayloadHash"
+      ],
+      "properties": {
+        "network": { "type": "string", "minLength": 1 },
+        "sourceView": { "$ref": "#/$defs/sourceView" },
+        "finalityState": { "$ref": "#/$defs/finalityState" },
+        "anchorRef": { "type": "string", "minLength": 1 },
+        "anchoredPayloadHash": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+        "anchoredAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "$defs": {
+    "sourceView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "network",
+        "blockNumber",
+        "blockHash",
+        "finalityDepth",
+        "canonical"
+      ],
+      "properties": {
+        "network": { "type": "string", "minLength": 1 },
+        "blockNumber": { "type": "integer", "minimum": 0 },
+        "blockHash": { "type": "string", "minLength": 1 },
+        "finalityDepth": { "type": "integer", "minimum": 0 },
+        "canonical": { "type": "boolean" }
+      }
+    },
+    "finalityState": {
+      "type": "string",
+      "enum": [
+        "AUTHORIZED",
+        "CAPTURED",
+        "SETTLED",
+        "FAILED",
+        "REFUNDED",
+        "CANCELLED",
+        "INDETERMINATE"
+      ]
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "grade"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["tx_hash", "commitment", "clearing_digest", "psp_reference", "none"]
+        },
+        "value": { "type": "string" },
+        "grade": {
+          "type": "string",
+          "enum": ["accepted", "unknown", "malformed", "none"]
+        },
+        "gradeReason": { "type": "string" },
+        "canonicalRule": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

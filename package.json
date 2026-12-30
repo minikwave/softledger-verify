@@ -1,0 +1,47 @@
+{
+  "name": "@softledgers/verify",
+  "version": "0.1.0",
+  "description": "Dependency-free verification primitives for agent payments: x402 settlement reference and payTo readiness, WIMSE attempt receipts, W3C NOT_EVALUABLE authority-order verdicts, CFRG ML-DSA context vectors, the SoftLedger finality profile, block snapshots, the settlement asset officiality guard and the cross-chain receipt.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./x402-settlement": "./src/x402-settlement.js",
+    "./x402-payto": "./src/x402-payto.js",
+    "./wimse-attempt": "./src/wimse-attempt.js",
+    "./w3c-not-evaluable": "./src/w3c-not-evaluable.js",
+    "./cfrg-mldsa-context": "./src/cfrg-mldsa-context.js",
+    "./softledger-finality": "./src/softledger-finality.js",
+    "./block-snapshot": "./src/block-snapshot.js",
+    "./settlement-asset": "./src/settlement-asset.js",
+    "./cross-chain-receipt": "./src/cross-chain-receipt.js",
+    "./vectors/*": "./vectors/*",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "files": [
+    "src",
+    "vectors",
+    "schemas",
+    "docs",
+    "LICENSE",
+    "README.md",
+    "SECURITY.md"
+  ],
+  "keywords": [
+    "x402",
+    "wimse",
+    "agent-payments",
+    "settlement",
+    "verification",
+    "ml-dsa",
+    "cross-chain-receipt",
+    "conformance"
+  ]
+}

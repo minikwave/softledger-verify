@@ -1,0 +1,733 @@
+{
+  "schema": "softledger-verify.cfrg-ml-dsa-context.v1",
+  "source": {
+    "document": "draft-irtf-cfrg-cryptography-specification-03 verification vector selection",
+    "runnerPin": "59291f9cd8df8df3f476e75dbf7c31d865abaab0",
+    "note": "Case metadata only (id, parameter set, context form, inputId, expected result) from the public selected and restricted-runner TSV sets. No signing keys or signature bytes are included here."
+  },
+  "rules": [
+    "A case is identified by id together with the context form; inputId alone collapses omitted and explicit-empty rows.",
+    "Pooled counts belong in the run report only, never in the case list.",
+    "A signature label is reported only until the implementation version, parameter set, context mode and vector result all agree."
+  ],
+  "selectedRows": [
+    {
+      "id": "a1.1",
+      "source": "ACVP",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 243,
+      "inputId": "a95aaac8cbac68cb5982ec68108250e8b8b2a6e6d11812139ac4f2ddfa5380e4",
+      "expected": "accept"
+    },
+    {
+      "id": "a1.10",
+      "source": "ACVP",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 121,
+      "inputId": "429898cf34d039df97e934a229b5f5e31c98765b338d00423003d3fe22cd12f8",
+      "expected": "reject"
+    },
+    {
+      "id": "a1.11",
+      "source": "ACVP",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 73,
+      "inputId": "1844db5463fedf8c0a27012c8fcf667a368bbd250cad82f72bd257f61b7f4650",
+      "expected": "reject"
+    },
+    {
+      "id": "a1.12",
+      "source": "ACVP",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 183,
+      "inputId": "9ca2a5a553ef8917553c6bc49cc2fd936bc17b4088e3fbc6e1ea1afdfde2bd93",
+      "expected": "reject"
+    },
+    {
+      "id": "a1.13",
+      "source": "ACVP",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 110,
+      "inputId": "abe9b8ed99143a9f3cfdfc0620ea255daf087e34cdb6720ebfdea065327dde89",
+      "expected": "reject"
+    },
+    {
+      "id": "a1.14",
+      "source": "ACVP",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 134,
+      "inputId": "5db350e88ea29ac9eff0fa8ffe9d0f11b8066b9c23220e8f2aff457cc555bc46",
+      "expected": "reject"
+    },
+    {
+      "id": "a1.15",
+      "source": "ACVP",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 99,
+      "inputId": "42893e7544d4a821376471d8088223e81602304f3bfd17458cb5df38bc319226",
+      "expected": "reject"
+    },
+    {
+      "id": "a1.2",
+      "source": "ACVP",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "9e17878dd1522f886962cfaa28b022f566b343c34419702dfa4890f0efe8182d",
+      "expected": "reject"
+    },
+    {
+      "id": "a1.3",
+      "source": "ACVP",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 255,
+      "inputId": "657181f1870613b7bbaf2f988e21fa0c466d0036f627acbb535c9ef32ba76b88",
+      "expected": "accept"
+    },
+    {
+      "id": "a1.4",
+      "source": "ACVP",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 180,
+      "inputId": "d7512104187d616868a9966baa55e1c590dc69113487b58efd8ace998fbb56dd",
+      "expected": "reject"
+    },
+    {
+      "id": "a1.5",
+      "source": "ACVP",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 46,
+      "inputId": "a24dbeacc977091bbb1f67e95449b755eab9258f2dc15d47e8ecdbe098b25b8b",
+      "expected": "reject"
+    },
+    {
+      "id": "a1.6",
+      "source": "ACVP",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "6b674323257b8b815059ea217a9f3c60b62fd790a1e74c80960edf921920a06f",
+      "expected": "reject"
+    },
+    {
+      "id": "a1.7",
+      "source": "ACVP",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 248,
+      "inputId": "0958c3a4cf2c9be097363e41280509c25f35c00a8885af0b921d62859da32197",
+      "expected": "accept"
+    },
+    {
+      "id": "a1.8",
+      "source": "ACVP",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 189,
+      "inputId": "075313e3d49f481796200b92213f317a81e921a988970ffe1a718e21b625ac0b",
+      "expected": "reject"
+    },
+    {
+      "id": "a1.9",
+      "source": "ACVP",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 160,
+      "inputId": "f6d54ee66fa1f8670813f6445df227a5a4150de67de2072f52f149399915beaa",
+      "expected": "reject"
+    },
+    {
+      "id": "a3.31",
+      "source": "ACVP",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 179,
+      "inputId": "1872bf9317e65eeac3bafd1cf997ab4f6cd4cf1d5b2f363db0af0e3d0e0b761c",
+      "expected": "reject"
+    },
+    {
+      "id": "a3.32",
+      "source": "ACVP",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 217,
+      "inputId": "0b4a88070d10d55bdb39623e6ee51aa1306fb60129b5dc03dd9b3c56d843ddc2",
+      "expected": "accept"
+    },
+    {
+      "id": "a3.33",
+      "source": "ACVP",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 233,
+      "inputId": "d2f5df31a8d366ce3e3b5cea7a3bf52bc1b036cfbb6ab20952552a49ade27fed",
+      "expected": "reject"
+    },
+    {
+      "id": "a3.34",
+      "source": "ACVP",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 252,
+      "inputId": "eef515be7324cdf644bfe4ea42693d0142b36fd5ec187013c529a59430ca7697",
+      "expected": "reject"
+    },
+    {
+      "id": "a3.35",
+      "source": "ACVP",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 81,
+      "inputId": "6dae3b47cd3e6f267d1a27f56917173e7d64b65afdf97ebbbd4d17ce2f20ec1c",
+      "expected": "reject"
+    },
+    {
+      "id": "a3.36",
+      "source": "ACVP",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 119,
+      "inputId": "235ef0b6529e2593598382f79fc11c4ca871938e6222077665f8837c55f5981a",
+      "expected": "reject"
+    },
+    {
+      "id": "a3.37",
+      "source": "ACVP",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 247,
+      "inputId": "0533ede44a9191014bb7e5f1208ee70992a5c97f4e5e986caf5675ec7fe24f4e",
+      "expected": "reject"
+    },
+    {
+      "id": "a3.38",
+      "source": "ACVP",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 80,
+      "inputId": "7fa2b6b11e15fcd45fe6f6c536a922029b16866222747e70b366dfb488e00698",
+      "expected": "reject"
+    },
+    {
+      "id": "a3.39",
+      "source": "ACVP",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 250,
+      "inputId": "94f59e014a4433e807a46a691f02cb37ae945629abc1b0c5a437354c62bfe772",
+      "expected": "reject"
+    },
+    {
+      "id": "a3.40",
+      "source": "ACVP",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "304a339191d36dbb0378db196c4ad3145360182fae0ecf6f6c2d055ad53c1c10",
+      "expected": "reject"
+    },
+    {
+      "id": "a3.41",
+      "source": "ACVP",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 255,
+      "inputId": "8724c9457a567f0817959e21ed89858319d4ae9c21161e7f0975ba6c71f320e2",
+      "expected": "reject"
+    },
+    {
+      "id": "a3.42",
+      "source": "ACVP",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 254,
+      "inputId": "0500c16c18bb73716145ad7711eee081ed269fc07cb4c069f30133815c96688e",
+      "expected": "reject"
+    },
+    {
+      "id": "a3.43",
+      "source": "ACVP",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 118,
+      "inputId": "4b81d0f37271c3c6ba349302924330309b96822f0c49724a652687eddfdaa2c8",
+      "expected": "accept"
+    },
+    {
+      "id": "a3.44",
+      "source": "ACVP",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 5,
+      "inputId": "08d2a350c210ac2a40888a7bd037544977e0ebfe3e807c07ed42bb8393587325",
+      "expected": "accept"
+    },
+    {
+      "id": "a3.45",
+      "source": "ACVP",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 127,
+      "inputId": "5d76eeefe0b9f7f7ea9c342f67e2b78cb5dcd9d81fcd434437be34beaf45de54",
+      "expected": "reject"
+    },
+    {
+      "id": "a5.61",
+      "source": "ACVP",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 207,
+      "inputId": "b21b819bfdf314c2cc6aa67cd2fb71dbefcd86c357b96f0bccd0cc9d93ab691d",
+      "expected": "reject"
+    },
+    {
+      "id": "a5.62",
+      "source": "ACVP",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 89,
+      "inputId": "ac1ee0a1bd862faed6152c1d57ad6117f9af97458ac673b4e2f323d29a6ad269",
+      "expected": "reject"
+    },
+    {
+      "id": "a5.63",
+      "source": "ACVP",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 116,
+      "inputId": "1eb018b61b2ddc9b12c1f18f172e3a3c9189ed4f9b688ad4e60abd0832a7415e",
+      "expected": "accept"
+    },
+    {
+      "id": "a5.64",
+      "source": "ACVP",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 255,
+      "inputId": "f4ec42397b07380f0528dfb57227f2de586f5a4a9fe171a312615d6fdb79c12f",
+      "expected": "reject"
+    },
+    {
+      "id": "a5.65",
+      "source": "ACVP",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 91,
+      "inputId": "8b3de33beec5aca79ab69c3b190e1ecde741cd94ff20a6be47c71ae77df2f2a3",
+      "expected": "accept"
+    },
+    {
+      "id": "a5.66",
+      "source": "ACVP",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 13,
+      "inputId": "c5b417d88ca2321cfc9cd70ac3848dc06b1dbea8f4480b5c4937a2c585d60df8",
+      "expected": "reject"
+    },
+    {
+      "id": "a5.67",
+      "source": "ACVP",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 179,
+      "inputId": "6010d3018e2615e73927dfcf6b7355f56dec2724c75668f4d3ffffc0d4ef2b97",
+      "expected": "reject"
+    },
+    {
+      "id": "a5.68",
+      "source": "ACVP",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 112,
+      "inputId": "07bdd45fd98bf3ca4126c37aedb04376e4506fa59613ca55f5963c1e70602947",
+      "expected": "reject"
+    },
+    {
+      "id": "a5.69",
+      "source": "ACVP",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 21,
+      "inputId": "bb49c655d5dfdfbd338e04279eaf925bef919714103745a67f056689a2cfa71e",
+      "expected": "reject"
+    },
+    {
+      "id": "a5.70",
+      "source": "ACVP",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 225,
+      "inputId": "6a749b86629cb1d35ec7b3bcf4794a6af62ef08531999e57218dee641d99d432",
+      "expected": "reject"
+    },
+    {
+      "id": "a5.71",
+      "source": "ACVP",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 70,
+      "inputId": "cb883fb88883944e133e5527a8b7b642473863868e2f128665d569565b5ec496",
+      "expected": "reject"
+    },
+    {
+      "id": "a5.72",
+      "source": "ACVP",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "4179a08c1b283e633525b706e0a09a9a0dc962229aa98ef135d8668b0ec5429a",
+      "expected": "reject"
+    },
+    {
+      "id": "a5.73",
+      "source": "ACVP",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 102,
+      "inputId": "aca12c6ae99e3f1a43c3d17fa0a54e24202fbed604f80d7539a36540d5f0908f",
+      "expected": "accept"
+    },
+    {
+      "id": "a5.74",
+      "source": "ACVP",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 45,
+      "inputId": "1747324d4df0168e93b11a7907c60a060af0c54c1ce034059a5b29fff348aeec",
+      "expected": "reject"
+    },
+    {
+      "id": "a5.75",
+      "source": "ACVP",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 138,
+      "inputId": "3465b9a35f7fd317144f1652c5c0e14824a29926f47ef51b0a61a525abfb34ee",
+      "expected": "reject"
+    },
+    {
+      "id": "wy44.2",
+      "source": "Wycheproof",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "f92dcdcc29bd07a284596033104341f5e2cf1b69e9d823ea29f2a33dfbd79e6e",
+      "expected": "accept"
+    },
+    {
+      "id": "wy65.2",
+      "source": "Wycheproof",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "c0f5b3a79e28470c302d8c2ed81d7060a8cfb72e54b1cc982a983f4cda7b725c",
+      "expected": "accept"
+    },
+    {
+      "id": "wy65.4",
+      "source": "Wycheproof",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 255,
+      "inputId": "5446620c7c004c0a5416b33539089ac7b71bce64905c00c8e340eef8d42ed13a",
+      "expected": "accept"
+    },
+    {
+      "id": "wy87.2",
+      "source": "Wycheproof",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "d49b1ba83cc858e9d32796892bc62ec2148525285de575999da5d875937c28bb",
+      "expected": "accept"
+    },
+    {
+      "id": "wy87.4",
+      "source": "Wycheproof",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 255,
+      "inputId": "01b3532859f03ece635230dcbaf9e1029e5901e114317510915ac6f584acd108",
+      "expected": "accept"
+    },
+    {
+      "id": "x44.2-4",
+      "source": "Derived",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 255,
+      "inputId": "34f3f6441ff50a48d3fccd9dea6281df519da0917ec1609c70c316b0bcda3023",
+      "expected": "reject"
+    }
+  ],
+  "runnerRows": [
+    {
+      "id": "a1.2",
+      "source": "ACVP",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "9e17878dd1522f886962cfaa28b022f566b343c34419702dfa4890f0efe8182d",
+      "expected": "reject",
+      "result": "reject"
+    },
+    {
+      "id": "a1.6",
+      "source": "ACVP",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "6b674323257b8b815059ea217a9f3c60b62fd790a1e74c80960edf921920a06f",
+      "expected": "reject",
+      "result": "reject"
+    },
+    {
+      "id": "a3.40",
+      "source": "ACVP",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "304a339191d36dbb0378db196c4ad3145360182fae0ecf6f6c2d055ad53c1c10",
+      "expected": "reject",
+      "result": "reject"
+    },
+    {
+      "id": "a5.72",
+      "source": "ACVP",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "4179a08c1b283e633525b706e0a09a9a0dc962229aa98ef135d8668b0ec5429a",
+      "expected": "reject",
+      "result": "reject"
+    },
+    {
+      "id": "wy44.1",
+      "source": "Wycheproof",
+      "alg": "ML-DSA-44",
+      "form": "omitted",
+      "ctxBytes": 0,
+      "inputId": "f92dcdcc29bd07a284596033104341f5e2cf1b69e9d823ea29f2a33dfbd79e6e",
+      "expected": "accept",
+      "result": "accept"
+    },
+    {
+      "id": "wy44.2",
+      "source": "Wycheproof",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "f92dcdcc29bd07a284596033104341f5e2cf1b69e9d823ea29f2a33dfbd79e6e",
+      "expected": "accept",
+      "result": "accept"
+    },
+    {
+      "id": "wy65.1",
+      "source": "Wycheproof",
+      "alg": "ML-DSA-65",
+      "form": "omitted",
+      "ctxBytes": 0,
+      "inputId": "c0f5b3a79e28470c302d8c2ed81d7060a8cfb72e54b1cc982a983f4cda7b725c",
+      "expected": "accept",
+      "result": "accept"
+    },
+    {
+      "id": "wy65.2",
+      "source": "Wycheproof",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "c0f5b3a79e28470c302d8c2ed81d7060a8cfb72e54b1cc982a983f4cda7b725c",
+      "expected": "accept",
+      "result": "accept"
+    },
+    {
+      "id": "wy87.1",
+      "source": "Wycheproof",
+      "alg": "ML-DSA-87",
+      "form": "omitted",
+      "ctxBytes": 0,
+      "inputId": "d49b1ba83cc858e9d32796892bc62ec2148525285de575999da5d875937c28bb",
+      "expected": "accept",
+      "result": "accept"
+    },
+    {
+      "id": "wy87.2",
+      "source": "Wycheproof",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "d49b1ba83cc858e9d32796892bc62ec2148525285de575999da5d875937c28bb",
+      "expected": "accept",
+      "result": "accept"
+    },
+    {
+      "id": "x44.3-2",
+      "source": "Derived",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "be4d850f7189384435c001458bb1ab02b7270f58b7ac931bb67c243cce7bb9e3",
+      "expected": "reject",
+      "result": "reject"
+    },
+    {
+      "id": "x44.4-2",
+      "source": "Derived",
+      "alg": "ML-DSA-44",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "e458b2260844b2c3b2606fc9ebd1c57d483c3ddc895311f06a651684d1178046",
+      "expected": "reject",
+      "result": "reject"
+    },
+    {
+      "id": "x65.3-2",
+      "source": "Derived",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "64f86e31994523704f445b82c7c913c3c98cdc710b75207f18fa71cb1cd041a6",
+      "expected": "reject",
+      "result": "reject"
+    },
+    {
+      "id": "x65.4-2",
+      "source": "Derived",
+      "alg": "ML-DSA-65",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "6e454cf0aec3e6b69a3ed77eb373d57cef632837b4d0c9c20ec2d62ab87b7d86",
+      "expected": "reject",
+      "result": "reject"
+    },
+    {
+      "id": "x87.3-2",
+      "source": "Derived",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "9a1bb24d7cfd4676bcd912b831383edfcde1712dd4a34c6d1c591802258689df",
+      "expected": "reject",
+      "result": "reject"
+    },
+    {
+      "id": "x87.4-2",
+      "source": "Derived",
+      "alg": "ML-DSA-87",
+      "form": "explicit",
+      "ctxBytes": 0,
+      "inputId": "56a07df14f938ba66ad622ea1ed39d4b12d6c4d31cc7a3a93fc899acce7a2d83",
+      "expected": "reject",
+      "result": "reject"
+    }
+  ],
+  "expectedJoins": {
+    "inputIdOnly": 10,
+    "idAndInputId": 7,
+    "distinctRunnerCases": 16,
+    "collapsedInputIdGroups": 3,
+    "collapsedPairs": [
+      [
+        "wy44.1",
+        "wy44.2"
+      ],
+      [
+        "wy65.1",
+        "wy65.2"
+      ],
+      [
+        "wy87.1",
+        "wy87.2"
+      ]
+    ],
+    "extraRowsFromInputIdJoin": [
+      "wy44.1",
+      "wy65.1",
+      "wy87.1"
+    ]
+  },
+  "labelCases": [
+    {
+      "id": "verified-fips-204",
+      "input": {
+        "label": "ML-DSA-65",
+        "parameterSet": "ML_DSA_65",
+        "implementationVersion": "FIPS_204_FINAL",
+        "contextMode": "EXPLICIT_EMPTY",
+        "verifiedByVector": true
+      },
+      "expect": {
+        "status": "VERIFIED",
+        "verified": true
+      }
+    },
+    {
+      "id": "round3-not-final",
+      "input": {
+        "label": "ML-DSA-87",
+        "parameterSet": "ML_DSA_87",
+        "implementationVersion": "DRAFT_ROUND3",
+        "contextMode": "OMITTED",
+        "verifiedByVector": true
+      },
+      "expect": {
+        "status": "REPORTED_ONLY",
+        "verified": false
+      }
+    },
+    {
+      "id": "version-unknown-reported-only",
+      "input": {
+        "label": "ML-DSA-65",
+        "parameterSet": "ML_DSA_65",
+        "implementationVersion": "UNKNOWN",
+        "contextMode": "OMITTED",
+        "verifiedByVector": false
+      },
+      "expect": {
+        "status": "REPORTED_ONLY",
+        "verified": false
+      }
+    },
+    {
+      "id": "label-parameter-mismatch",
+      "input": {
+        "label": "ML-DSA-65",
+        "parameterSet": "ML_DSA_87",
+        "implementationVersion": "FIPS_204_FINAL",
+        "contextMode": "EXPLICIT_EMPTY",
+        "verifiedByVector": true
+      },
+      "expect": {
+        "status": "REJECTED",
+        "verified": false
+      }
+    },
+    {
+      "id": "unknown-label",
+      "input": {
+        "label": "FALCON-512",
+        "parameterSet": "FALCON_512",
+        "implementationVersion": "FIPS_204_FINAL",
+        "contextMode": "EXPLICIT_EMPTY",
+        "verifiedByVector": true
+      },
+      "expect": {
+        "status": "UNKNOWN",
+        "verified": false
+      }
+    }
+  ]
+}

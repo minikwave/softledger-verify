@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://softledger-verify.local/schemas/wimse-attempt-receipt.v1.schema.json",
+  "title": "WIMSE attempt receipt v1",
+  "description": "Immutable receipt snapshot for one approval attempt. One attempt is the unit of use and effect; presentations are bound to the attempt by nonce. HOLD_RECONCILE never carries a use or an effect; a late presentation is recorded against the same committed record.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "attemptId",
+    "occurrenceId",
+    "issuedAt",
+    "validUntil",
+    "resolution",
+    "reasonCode",
+    "useCount",
+    "effectCount",
+    "accepted",
+    "acceptedAt",
+    "recordedOutcome",
+    "noBuyerReask",
+    "presentations"
+  ],
+  "properties": {
+    "schema": {
+      "const": "softledger-verify.wimse-attempt-receipt.v1"
+    },
+    "attemptId": { "type": "string", "minLength": 1 },
+    "occurrenceId": { "type": "string", "minLength": 1 },
+    "termsHash": { "type": ["string", "null"] },
+    "issuedAt": { "type": "string", "minLength": 1, "description": "Original approval time; immutable." },
+    "validUntil": { "type": "string", "minLength": 1, "description": "Original validity; re-signing cannot extend it." },
+    "resolution": {
+      "enum": ["COMMITTED", "HOLD_RECONCILE", "FINAL_DECLINE"]
+    },
+    "reasonCode": { "type": "string", "minLength": 1 },
+    "useCount": { "type": "integer", "enum": [0, 1] },
+    "effectCount": { "type": "integer", "enum": [0, 1] },
+    "accepted": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["presentationId", "nonce"],
+          "properties": {
+            "presentationId": { "type": "string", "minLength": 1 },
+            "nonce": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    },
+    "acceptedAt": { "type": ["string", "null"] },
+    "recordedOutcome": {
+      "enum": ["COMMITTED", "FINAL_DECLINE", null]
+    },
+    "noBuyerReask": { "type": "boolean" },
+    "presentations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["presentationId", "nonce", "receivedAt", "disposition"],
+        "properties": {
+          "presentationId": { "type": "string", "minLength": 1 },
+          "nonce": { "type": "string", "minLength": 1 },
+          "receivedAt": { "type": "string", "minLength": 1 },
+          "disposition": {
+            "enum": ["accepted", "late", "held", "duplicate", "declined", "after_final"]
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "resolution": { "const": "HOLD_RECONCILE" } } },
+      "then": {
+        "properties": {
+          "useCount": { "const": 0 },
+          "effectCount": { "const": 0 },
+          "noBuyerReask": { "const": true }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "resolution": { "const": "COMMITTED" } } },
+      "then": {
+        "properties": {
+          "useCount": { "const": 1 },
+          "effectCount": { "const": 1 },
+          "noBuyerReask": { "const": false },
+          "recordedOutcome": { "const": "COMMITTED" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "resolution": { "const": "FINAL_DECLINE" } } },
+      "then": {
+        "properties": {
+          "useCount": { "const": 0 },
+          "effectCount": { "const": 0 },
+          "noBuyerReask": { "const": false },
+          "recordedOutcome": { "const": "FINAL_DECLINE" }
+        }
+      }
+    }
+  ]
+}

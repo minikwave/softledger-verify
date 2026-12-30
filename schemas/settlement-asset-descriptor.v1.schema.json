@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "softledger.settlement-asset-descriptor.v1.schema.json",
+  "title": "SettlementAssetDescriptor v1",
+  "description": "Describes the asset a payment is settled in. Only officiality OFFICIAL may be recorded as settled; TEST and UNOFFICIAL evaluate to SETTLEMENT_ASSET_UNAVAILABLE (HOLD).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "networkId",
+    "assetId",
+    "symbol",
+    "decimals",
+    "officiality",
+    "registrySource"
+  ],
+  "properties": {
+    "networkId": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+:[^\\s:]+$",
+      "description": "CAIP-2 network id, e.g. eip155:8453"
+    },
+    "assetId": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+:[^\\s:/]+/[a-z0-9-]+:[^\\s]+$",
+      "description": "CAIP-19 asset id, e.g. eip155:8453/erc20:0x..."
+    },
+    "symbol": { "type": "string", "minLength": 1 },
+    "decimals": { "type": "integer", "minimum": 0, "maximum": 36 },
+    "officiality": {
+      "type": "string",
+      "enum": ["OFFICIAL", "TEST", "UNOFFICIAL"]
+    },
+    "registrySource": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Registry or list that establishes officiality; not a URL requirement"
+    }
+  }
+}

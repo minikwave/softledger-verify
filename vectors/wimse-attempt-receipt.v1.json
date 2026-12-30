@@ -1,0 +1,707 @@
+{
+  "schema": "softledger-verify.wimse-attempt-vector.v1",
+  "source": {
+    "topic": "WIMSE AIMS working-list discussion on human approval retries, unresolved outcomes, and late presentations (AIMS issue #196 and PO-84 issuer checks)",
+    "note": "Synthetic attempt scripts. No keys, signatures, or real orders. The reference ledger in src/wimse-attempt.js replays every step."
+  },
+  "receiptSchema": "softledger-verify.wimse-attempt-receipt.v1",
+  "semantics": {
+    "resolution": [
+      "COMMITTED",
+      "HOLD_RECONCILE",
+      "FINAL_DECLINE"
+    ],
+    "disposition": [
+      "accepted",
+      "late",
+      "held",
+      "duplicate",
+      "declined",
+      "after_final"
+    ],
+    "rules": [
+      "attemptId is the unit of use and effect; a retry with the same attemptId returns the stored record",
+      "another nonce on the same attemptId is a second presentation of one attempt, never a second attempt",
+      "unknown authority holds and reconcile; it does not ask the buyer again",
+      "withdrawn or expired authority is a final decline with no effect",
+      "a presentation after COMMITTED is recorded as late against the same record"
+    ]
+  },
+  "vectors": [
+    {
+      "id": "unknown-hold-then-reconcile-committed",
+      "title": "Unknown authority holds; reconciliation commits one use; later presentations are late.",
+      "steps": [
+        {
+          "op": "present",
+          "input": {
+            "attemptId": "att-1",
+            "presentationId": "pres-1a",
+            "nonce": "nonce-1a",
+            "receivedAt": "2026-12-30T01:00:00Z",
+            "authority": "unknown",
+            "approval": {
+              "occurrenceId": "ord-9001",
+              "termsHash": "sha256:terms-9001",
+              "issuedAt": "2026-12-30T00:00:00Z",
+              "validUntil": "2026-12-31T00:00:00Z"
+            }
+          },
+          "expect": {
+            "resolution": "HOLD_RECONCILE",
+            "reasonCode": "authority_unknown_hold",
+            "hold": true,
+            "noBuyerReask": true,
+            "useCount": 0,
+            "effectCount": 0,
+            "disposition": "held",
+            "replay": false,
+            "late": false,
+            "presentations": [
+              {
+                "presentationId": "pres-1a",
+                "disposition": "held"
+              }
+            ]
+          }
+        },
+        {
+          "op": "present",
+          "input": {
+            "attemptId": "att-1",
+            "presentationId": "pres-1b",
+            "nonce": "nonce-1b",
+            "receivedAt": "2026-12-30T01:01:00Z",
+            "authority": "unknown",
+            "approval": {
+              "occurrenceId": "ord-9001",
+              "termsHash": "sha256:terms-9001",
+              "issuedAt": "2026-12-30T00:00:00Z",
+              "validUntil": "2026-12-31T00:00:00Z"
+            }
+          },
+          "expect": {
+            "resolution": "HOLD_RECONCILE",
+            "hold": true,
+            "noBuyerReask": true,
+            "useCount": 0,
+            "effectCount": 0,
+            "disposition": "held",
+            "replay": true,
+            "presentations": [
+              {
+                "presentationId": "pres-1a",
+                "disposition": "held"
+              },
+              {
+                "presentationId": "pres-1b",
+                "disposition": "held"
+              }
+            ]
+          }
+        },
+        {
+          "op": "resolve",
+          "input": {
+            "attemptId": "att-1",
+            "outcome": "COMMITTED",
+            "at": "2026-12-30T01:05:00Z"
+          },
+          "expect": {
+            "resolution": "COMMITTED",
+            "reasonCode": "reconciled_committed",
+            "hold": false,
+            "noBuyerReask": false,
+            "useCount": 1,
+            "effectCount": 1,
+            "acceptedNonce": "nonce-1a",
+            "replay": false,
+            "presentations": [
+              {
+                "presentationId": "pres-1a",
+                "disposition": "accepted"
+              },
+              {
+                "presentationId": "pres-1b",
+                "disposition": "late"
+              }
+            ]
+          }
+        },
+        {
+          "op": "present",
+          "input": {
+            "attemptId": "att-1",
+            "presentationId": "pres-1c",
+            "nonce": "nonce-1c",
+            "receivedAt": "2026-12-30T01:06:00Z",
+            "authority": "confirmed",
+            "approval": {
+              "occurrenceId": "ord-9001",
+              "termsHash": "sha256:terms-9001",
+              "issuedAt": "2026-12-30T00:00:00Z",
+              "validUntil": "2026-12-31T00:00:00Z"
+            }
+          },
+          "expect": {
+            "resolution": "COMMITTED",
+            "reasonCode": "reconciled_committed",
+            "replay": true,
+            "late": true,
+            "disposition": "late",
+            "useCount": 1,
+            "effectCount": 1,
+            "acceptedNonce": "nonce-1a",
+            "presentations": [
+              {
+                "presentationId": "pres-1a",
+                "disposition": "accepted"
+              },
+              {
+                "presentationId": "pres-1b",
+                "disposition": "late"
+              },
+              {
+                "presentationId": "pres-1c",
+                "disposition": "late"
+              }
+            ]
+          }
+        },
+        {
+          "op": "resolve",
+          "input": {
+            "attemptId": "att-1",
+            "outcome": "COMMITTED",
+            "at": "2026-12-30T01:10:00Z"
+          },
+          "expect": {
+            "resolution": "COMMITTED",
+            "useCount": 1,
+            "effectCount": 1,
+            "replay": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "withdrawn-final-decline",
+      "title": "Withdrawn authority is a final decline with no effect; later presentations do not change it.",
+      "steps": [
+        {
+          "op": "present",
+          "input": {
+            "attemptId": "att-2",
+            "presentationId": "pres-2a",
+            "nonce": "nonce-2a",
+            "receivedAt": "2026-12-30T02:00:00Z",
+            "authority": "withdrawn",
+            "approval": {
+              "occurrenceId": "ord-9001",
+              "termsHash": "sha256:terms-9001",
+              "issuedAt": "2026-12-30T00:00:00Z",
+              "validUntil": "2026-12-31T00:00:00Z"
+            }
+          },
+          "expect": {
+            "resolution": "FINAL_DECLINE",
+            "reasonCode": "authority_withdrawn_final",
+            "hold": false,
+            "noBuyerReask": false,
+            "useCount": 0,
+            "effectCount": 0,
+            "disposition": "declined",
+            "replay": false,
+            "late": false,
+            "presentations": [
+              {
+                "presentationId": "pres-2a",
+                "disposition": "declined"
+              }
+            ]
+          }
+        },
+        {
+          "op": "present",
+          "input": {
+            "attemptId": "att-2",
+            "presentationId": "pres-2b",
+            "nonce": "nonce-2b",
+            "receivedAt": "2026-12-30T02:01:00Z",
+            "authority": "confirmed",
+            "approval": {
+              "occurrenceId": "ord-9001",
+              "termsHash": "sha256:terms-9001",
+              "issuedAt": "2026-12-30T00:00:00Z",
+              "validUntil": "2026-12-31T00:00:00Z"
+            }
+          },
+          "expect": {
+            "resolution": "FINAL_DECLINE",
+            "reasonCode": "authority_withdrawn_final",
+            "replay": true,
+            "late": false,
+            "disposition": "after_final",
+            "useCount": 0,
+            "effectCount": 0,
+            "presentations": [
+              {
+                "presentationId": "pres-2a",
+                "disposition": "declined"
+              },
+              {
+                "presentationId": "pres-2b",
+                "disposition": "after_final"
+              }
+            ]
+          }
+        },
+        {
+          "op": "resolve",
+          "input": {
+            "attemptId": "att-2",
+            "outcome": "COMMITTED",
+            "at": "2026-12-30T02:05:00Z"
+          },
+          "expect": {
+            "resolution": "FINAL_DECLINE",
+            "useCount": 0,
+            "effectCount": 0,
+            "replay": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "expired-final-decline",
+      "title": "Expired approval is a final decline, separate from an unresolved hold.",
+      "steps": [
+        {
+          "op": "present",
+          "input": {
+            "attemptId": "att-3",
+            "presentationId": "pres-3a",
+            "nonce": "nonce-3a",
+            "receivedAt": "2026-12-30T03:00:00Z",
+            "authority": "expired",
+            "approval": {
+              "occurrenceId": "ord-9001",
+              "termsHash": "sha256:terms-9001",
+              "issuedAt": "2026-12-30T00:00:00Z",
+              "validUntil": "2026-12-31T00:00:00Z"
+            }
+          },
+          "expect": {
+            "resolution": "FINAL_DECLINE",
+            "reasonCode": "approval_expired_final",
+            "hold": false,
+            "useCount": 0,
+            "effectCount": 0,
+            "disposition": "declined",
+            "replay": false,
+            "presentations": [
+              {
+                "presentationId": "pres-3a",
+                "disposition": "declined"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "confirmed-one-record-and-retry-same",
+      "title": "Retry with the same attemptId and same nonce returns the stored record; no second use.",
+      "steps": [
+        {
+          "op": "present",
+          "input": {
+            "attemptId": "att-4",
+            "presentationId": "pres-4a",
+            "nonce": "nonce-4a",
+            "receivedAt": "2026-12-30T04:00:00Z",
+            "authority": "confirmed",
+            "approval": {
+              "occurrenceId": "ord-9001",
+              "termsHash": "sha256:terms-9001",
+              "issuedAt": "2026-12-30T00:00:00Z",
+              "validUntil": "2026-12-31T00:00:00Z"
+            }
+          },
+          "expect": {
+            "resolution": "COMMITTED",
+            "reasonCode": "ok",
+            "hold": false,
+            "useCount": 1,
+            "effectCount": 1,
+            "disposition": "accepted",
+            "replay": false,
+            "late": false,
+            "acceptedNonce": "nonce-4a",
+            "presentations": [
+              {
+                "presentationId": "pres-4a",
+                "disposition": "accepted"
+              }
+            ]
+          }
+        },
+        {
+          "op": "present",
+          "input": {
+            "attemptId": "att-4",
+            "presentationId": "pres-4a",
+            "nonce": "nonce-4a",
+            "receivedAt": "2026-12-30T04:00:05Z",
+            "authority": "confirmed",
+            "approval": {
+              "occurrenceId": "ord-9001",
+              "termsHash": "sha256:terms-9001",
+              "issuedAt": "2026-12-30T00:00:00Z",
+              "validUntil": "2026-12-31T00:00:00Z"
+            }
+          },
+          "expect": {
+            "resolution": "COMMITTED",
+            "reasonCode": "ok",
+            "useCount": 1,
+            "effectCount": 1,
+            "disposition": "duplicate",
+            "replay": true,
+            "late": false,
+            "presentations": [
+              {
+                "presentationId": "pres-4a",
+                "disposition": "accepted"
+              }
+            ]
+          }
+        },
+        {
+          "op": "resolve",
+          "input": {
+            "attemptId": "att-4",
+            "outcome": "FINAL_DECLINE",
+            "at": "2026-12-30T04:01:00Z"
+          },
+          "expect": {
+            "resolution": "COMMITTED",
+            "useCount": 1,
+            "effectCount": 1,
+            "replay": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "two-nonces-second-arrives-first-then-late",
+      "title": "Same attemptId with two nonces is one attempt and two presentations: accepted one, late one.",
+      "steps": [
+        {
+          "op": "present",
+          "input": {
+            "attemptId": "att-5",
+            "presentationId": "pres-5b",
+            "nonce": "nonce-5b",
+            "receivedAt": "2026-12-30T05:00:30Z",
+            "authority": "confirmed",
+            "approval": {
+              "occurrenceId": "ord-9001",
+              "termsHash": "sha256:terms-9001",
+              "issuedAt": "2026-12-30T00:00:00Z",
+              "validUntil": "2026-12-31T00:00:00Z"
+            }
+          },
+          "expect": {
+            "resolution": "COMMITTED",
+            "useCount": 1,
+            "effectCount": 1,
+            "disposition": "accepted",
+            "acceptedNonce": "nonce-5b",
+            "presentations": [
+              {
+                "presentationId": "pres-5b",
+                "disposition": "accepted"
+              }
+            ]
+          }
+        },
+        {
+          "op": "present",
+          "input": {
+            "attemptId": "att-5",
+            "presentationId": "pres-5a",
+            "nonce": "nonce-5a",
+            "receivedAt": "2026-12-30T05:01:00Z",
+            "authority": "confirmed",
+            "approval": {
+              "occurrenceId": "ord-9001",
+              "termsHash": "sha256:terms-9001",
+              "issuedAt": "2026-12-30T00:00:00Z",
+              "validUntil": "2026-12-31T00:00:00Z"
+            }
+          },
+          "expect": {
+            "resolution": "COMMITTED",
+            "replay": true,
+            "late": true,
+            "disposition": "late",
+            "useCount": 1,
+            "effectCount": 1,
+            "acceptedNonce": "nonce-5b",
+            "presentations": [
+              {
+                "presentationId": "pres-5b",
+                "disposition": "accepted"
+              },
+              {
+                "presentationId": "pres-5a",
+                "disposition": "late"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "occurrence-and-terms-mismatch-decline-old-approval",
+      "title": "An approval for another occurrence or other terms cannot be applied to the stored attempt.",
+      "steps": [
+        {
+          "op": "present",
+          "input": {
+            "attemptId": "att-6",
+            "presentationId": "pres-6a",
+            "nonce": "nonce-6a",
+            "receivedAt": "2026-12-30T06:00:00Z",
+            "authority": "confirmed",
+            "approval": {
+              "occurrenceId": "ord-9001",
+              "termsHash": "sha256:terms-9001",
+              "issuedAt": "2026-12-30T00:00:00Z",
+              "validUntil": "2026-12-31T00:00:00Z"
+            }
+          },
+          "expect": {
+            "resolution": "COMMITTED",
+            "useCount": 1,
+            "effectCount": 1
+          }
+        },
+        {
+          "op": "present",
+          "input": {
+            "attemptId": "att-6",
+            "presentationId": "pres-6b",
+            "nonce": "nonce-6b",
+            "receivedAt": "2026-12-30T06:01:00Z",
+            "authority": "confirmed",
+            "approval": {
+              "occurrenceId": "ord-9002",
+              "termsHash": "sha256:terms-9001",
+              "issuedAt": "2026-12-30T00:00:00Z",
+              "validUntil": "2026-12-31T00:00:00Z"
+            }
+          },
+          "expect": {
+            "resolution": "FINAL_DECLINE",
+            "reasonCode": "occurrence_mismatch",
+            "disposition": "declined",
+            "attemptUnchanged": true,
+            "receiptResolution": "COMMITTED",
+            "receiptUseCount": 1
+          }
+        },
+        {
+          "op": "present",
+          "input": {
+            "attemptId": "att-6",
+            "presentationId": "pres-6c",
+            "nonce": "nonce-6c",
+            "receivedAt": "2026-12-30T06:02:00Z",
+            "authority": "confirmed",
+            "approval": {
+              "occurrenceId": "ord-9001",
+              "termsHash": "sha256:other-terms",
+              "issuedAt": "2026-12-30T00:00:00Z",
+              "validUntil": "2026-12-31T00:00:00Z"
+            }
+          },
+          "expect": {
+            "resolution": "FINAL_DECLINE",
+            "reasonCode": "terms_mismatch",
+            "disposition": "declined",
+            "attemptUnchanged": true,
+            "receiptResolution": "COMMITTED",
+            "receiptUseCount": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "validity-extension-and-issued-at-immutable",
+      "title": "Re-signing cannot extend validUntil or move the original approval time.",
+      "steps": [
+        {
+          "op": "present",
+          "input": {
+            "attemptId": "att-7",
+            "presentationId": "pres-7a",
+            "nonce": "nonce-7a",
+            "receivedAt": "2026-12-30T07:00:00Z",
+            "authority": "confirmed",
+            "approval": {
+              "occurrenceId": "ord-9001",
+              "termsHash": "sha256:terms-9001",
+              "issuedAt": "2026-12-30T00:00:00Z",
+              "validUntil": "2026-12-31T00:00:00Z"
+            }
+          },
+          "expect": {
+            "resolution": "COMMITTED",
+            "useCount": 1,
+            "effectCount": 1,
+            "validUntil": "2026-12-31T00:00:00Z",
+            "receiptIssuedAt": "2026-12-30T00:00:00Z"
+          }
+        },
+        {
+          "op": "present",
+          "input": {
+            "attemptId": "att-7",
+            "presentationId": "pres-7b",
+            "nonce": "nonce-7b",
+            "receivedAt": "2026-12-30T07:01:00Z",
+            "authority": "confirmed",
+            "approval": {
+              "occurrenceId": "ord-9001",
+              "termsHash": "sha256:terms-9001",
+              "issuedAt": "2026-12-30T00:30:00Z",
+              "validUntil": "2027-01-05T00:00:00Z"
+            }
+          },
+          "expect": {
+            "resolution": "COMMITTED",
+            "replay": true,
+            "late": true,
+            "useCount": 1,
+            "effectCount": 1,
+            "validUntil": "2026-12-31T00:00:00Z",
+            "receiptIssuedAt": "2026-12-30T00:00:00Z",
+            "flags": {
+              "validityExtensionRejected": true,
+              "issuedAtChanged": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "hold-then-reconciled-final-decline",
+      "title": "A held attempt resolved as a decline records no use and is final.",
+      "steps": [
+        {
+          "op": "present",
+          "input": {
+            "attemptId": "att-8",
+            "presentationId": "pres-8a",
+            "nonce": "nonce-8a",
+            "receivedAt": "2026-12-30T08:00:00Z",
+            "authority": "unknown",
+            "approval": {
+              "occurrenceId": "ord-9001",
+              "termsHash": "sha256:terms-9001",
+              "issuedAt": "2026-12-30T00:00:00Z",
+              "validUntil": "2026-12-31T00:00:00Z"
+            }
+          },
+          "expect": {
+            "resolution": "HOLD_RECONCILE",
+            "hold": true,
+            "noBuyerReask": true,
+            "useCount": 0,
+            "effectCount": 0
+          }
+        },
+        {
+          "op": "resolve",
+          "input": {
+            "attemptId": "att-8",
+            "outcome": "FINAL_DECLINE",
+            "at": "2026-12-30T08:05:00Z",
+            "reasonCode": "authority_withdrawn_after_reconcile"
+          },
+          "expect": {
+            "resolution": "FINAL_DECLINE",
+            "reasonCode": "authority_withdrawn_after_reconcile",
+            "hold": false,
+            "useCount": 0,
+            "effectCount": 0,
+            "presentations": [
+              {
+                "presentationId": "pres-8a",
+                "disposition": "declined"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "different-attempt-id-is-a-different-attempt",
+      "title": "Idempotency is scoped by attemptId: a new attemptId is a new attempt even with the same approval.",
+      "steps": [
+        {
+          "op": "present",
+          "input": {
+            "attemptId": "att-9a",
+            "presentationId": "pres-9a",
+            "nonce": "nonce-9a",
+            "receivedAt": "2026-12-30T09:00:00Z",
+            "authority": "confirmed",
+            "approval": {
+              "occurrenceId": "ord-9001",
+              "termsHash": "sha256:terms-9001",
+              "issuedAt": "2026-12-30T00:00:00Z",
+              "validUntil": "2026-12-31T00:00:00Z"
+            }
+          },
+          "expect": {
+            "resolution": "COMMITTED",
+            "useCount": 1,
+            "effectCount": 1,
+            "replay": false
+          }
+        },
+        {
+          "op": "present",
+          "input": {
+            "attemptId": "att-9b",
+            "presentationId": "pres-9b",
+            "nonce": "nonce-9b",
+            "receivedAt": "2026-12-30T09:01:00Z",
+            "authority": "confirmed",
+            "approval": {
+              "occurrenceId": "ord-9001",
+              "termsHash": "sha256:terms-9001",
+              "issuedAt": "2026-12-30T00:00:00Z",
+              "validUntil": "2026-12-31T00:00:00Z"
+            }
+          },
+          "expect": {
+            "resolution": "COMMITTED",
+            "useCount": 1,
+            "effectCount": 1,
+            "replay": false,
+            "presentations": [
+              {
+                "presentationId": "pres-9b",
+                "disposition": "accepted"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

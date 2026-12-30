@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://softledger-verify.local/schemas/x402-settlement-verdict.v1.schema.json",
+  "title": "x402 settlement reference verdict v1",
+  "description": "Output of the offline x402 section 5.3.3 settlement reference grader. A malformed response is held (hold=true) and is never graded settled or failed on the strength of its reference.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "outcome",
+    "errorReason",
+    "nonTerminal",
+    "referenceGrade",
+    "gradeReason",
+    "checkable",
+    "canonicalRule",
+    "checkableFields",
+    "actionable",
+    "hold",
+    "disagreement"
+  ],
+  "properties": {
+    "outcome": { "enum": ["settled", "failed", "pending"] },
+    "errorReason": { "type": ["string", "null"] },
+    "nonTerminal": { "type": "boolean" },
+    "referenceGrade": { "enum": ["accepted", "unknown", "malformed", "none"] },
+    "gradeReason": { "type": "string", "minLength": 1 },
+    "checkable": { "type": "boolean" },
+    "canonicalRule": { "type": ["string", "null"] },
+    "checkableFields": {
+      "oneOf": [{ "type": "null" }, { "type": "object" }]
+    },
+    "actionable": { "const": false },
+    "hold": { "type": "boolean" },
+    "disagreement": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reference", "transaction"],
+          "properties": {
+            "reference": { "type": "string" },
+            "transaction": { "type": "string" }
+          }
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "referenceGrade": { "const": "malformed" } } },
+      "then": {
+        "properties": {
+          "hold": { "const": true },
+          "checkable": { "const": false }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "referenceGrade": { "const": "accepted" } } },
+      "then": {
+        "properties": {
+          "hold": { "const": false },
+          "checkable": { "const": true },
+          "gradeReason": { "const": "ok" }
+        }
+      }
+    }
+  ]
+}

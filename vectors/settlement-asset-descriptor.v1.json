@@ -1,0 +1,92 @@
+{
+  "schema": "softledger.verify.vector.v1",
+  "module": "settlement-asset",
+  "description": "Only OFFICIAL settlement assets may be recorded as settled. A TEST or UNOFFICIAL descriptor evaluates to SETTLEMENT_ASSET_UNAVAILABLE (HOLD).",
+  "vectors": [
+    {
+      "id": "official-usdc-on-base",
+      "descriptor": {
+        "networkId": "eip155:8453",
+        "assetId": "eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+        "symbol": "USDC",
+        "decimals": 6,
+        "officiality": "OFFICIAL",
+        "registrySource": "official-usdc-contract-registry"
+      },
+      "expect": {
+        "status": "SETTLEMENT_ASSET_READY",
+        "eligible": true,
+        "settledAllowed": true,
+        "reasons": []
+      }
+    },
+    {
+      "id": "test-faucet-asset-is-not-settleable",
+      "descriptor": {
+        "networkId": "eip155:84532",
+        "assetId": "eip155:84532/erc20:0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+        "symbol": "USDC",
+        "decimals": 6,
+        "officiality": "TEST",
+        "registrySource": "testnet-faucet-list"
+      },
+      "expect": {
+        "status": "SETTLEMENT_ASSET_UNAVAILABLE",
+        "eligible": false,
+        "settledAllowed": false,
+        "reasons": ["asset_not_official:TEST"]
+      }
+    },
+    {
+      "id": "unofficial-bridged-lookalike",
+      "descriptor": {
+        "networkId": "eip155:8453",
+        "assetId": "eip155:8453/erc20:0x2222222222222222222222222222222222222222",
+        "symbol": "USDC.e",
+        "decimals": 6,
+        "officiality": "UNOFFICIAL",
+        "registrySource": "community-bridge-list"
+      },
+      "expect": {
+        "status": "SETTLEMENT_ASSET_UNAVAILABLE",
+        "eligible": false,
+        "settledAllowed": false,
+        "reasons": ["asset_not_official:UNOFFICIAL"]
+      }
+    },
+    {
+      "id": "asset-id-network-mismatch",
+      "descriptor": {
+        "networkId": "eip155:8453",
+        "assetId": "eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "symbol": "USDC",
+        "decimals": 6,
+        "officiality": "OFFICIAL",
+        "registrySource": "official-usdc-contract-registry"
+      },
+      "expect": {
+        "status": "SETTLEMENT_ASSET_UNAVAILABLE",
+        "eligible": false,
+        "settledAllowed": false,
+        "reasons": ["invalid_descriptor", "assetId_network_mismatch"]
+      }
+    },
+    {
+      "id": "negative-decimals-invalid",
+      "descriptor": {
+        "networkId": "solana:mainnet",
+        "assetId": "solana:mainnet/spl:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "symbol": "USDC",
+        "decimals": -1,
+        "officiality": "OFFICIAL",
+        "registrySource": "official-usdc-contract-registry"
+      },
+      "expect": {
+        "status": "SETTLEMENT_ASSET_UNAVAILABLE",
+        "eligible": false,
+        "settledAllowed": false,
+        "reasons": ["invalid_descriptor", "decimals_invalid"]
+      }
+    }
+  ]
+}

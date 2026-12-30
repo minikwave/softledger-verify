@@ -1,0 +1,97 @@
+{
+  "schema": "softledger.verify.vector.v1",
+  "module": "block-snapshot",
+  "description": "One verdict reads one {blockNumber, blockHash, stateTime}. A read tagged with another block, hash or state time is STATE_TIME_MISMATCH; an untagged read is STATE_TIME_UNPINNED. A re-read after a reorg returns an AMENDED amendment that keeps the original snapshot intact.",
+  "header": {
+    "network": "eip155:8453",
+    "number": 25637319,
+    "hash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "parentHash": "0x9999999999999999999999999999999999999999999999999999999999999999",
+    "canonical": true,
+    "finalityDepth": 12
+  },
+  "stateTime": "block_end",
+  "reads": [
+    {
+      "id": "slot-read-block-start-mismatch",
+      "at": {
+        "blockNumber": 25637319,
+        "blockHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "stateTime": "block_start"
+      },
+      "expect": "STATE_TIME_MISMATCH"
+    },
+    {
+      "id": "hash-mismatch",
+      "at": {
+        "blockNumber": 25637319,
+        "blockHash": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "stateTime": "block_end"
+      },
+      "expect": "STATE_TIME_MISMATCH"
+    },
+    {
+      "id": "number-mismatch",
+      "at": {
+        "blockNumber": 25637320,
+        "blockHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "stateTime": "block_end"
+      },
+      "expect": "STATE_TIME_MISMATCH"
+    },
+    {
+      "id": "untagged-latest-read",
+      "at": null,
+      "expect": "STATE_TIME_UNPINNED"
+    },
+    {
+      "id": "missing-state-time",
+      "at": {
+        "blockNumber": 25637319,
+        "blockHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expect": "STATE_TIME_UNPINNED"
+    },
+    {
+      "id": "matching-read",
+      "at": {
+        "blockNumber": 25637319,
+        "blockHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "stateTime": "block_end"
+      },
+      "expect": "OK"
+    }
+  ],
+  "reorg": [
+    {
+      "id": "same-block-hash-reorg-detected",
+      "observation": {
+        "network": "eip155:8453",
+        "number": 25637319,
+        "hash": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "canonical": true
+      },
+      "expect": { "status": "AMENDED", "reason": "REORG_DETECTED" }
+    },
+    {
+      "id": "canonical-false-amends",
+      "observation": {
+        "network": "eip155:8453",
+        "number": 25637319,
+        "hash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "canonical": false
+      },
+      "expect": { "status": "AMENDED", "reason": "BLOCK_NOT_CANONICAL" }
+    },
+    {
+      "id": "unchanged-still-canonical",
+      "observation": {
+        "network": "eip155:8453",
+        "number": 25637319,
+        "hash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "canonical": true
+      },
+      "expect": { "status": "UNCHANGED", "reason": null }
+    }
+  ]
+}

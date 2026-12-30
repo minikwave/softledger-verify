@@ -1,0 +1,496 @@
+{
+  "schema": "softledger-verify.w3c-not-evaluable-vector.v1",
+  "source": {
+    "topic": "W3C AI Agent Protocol Community Group conformance discussion on mid-task halts and authority order (conformance cases for mid-task halts thread)",
+    "note": "Synthetic records. No personal names or addresses. The helper in src/w3c-not-evaluable.js evaluates every vector."
+  },
+  "semantics": {
+    "verdict": [
+      "EVALUATED",
+      "NOT_EVALUABLE"
+    ],
+    "notEvaluableContract": "choose === null, decision === null, callAnyoneFailure === false",
+    "sequenceScope": "(verifierIdentity, epoch, sequence); an epoch change needs a transition record to be comparable"
+  },
+  "vectors": [
+    {
+      "id": "order-conflict-applied-at",
+      "title": "Verifier sequence order and appliedAt order disagree.",
+      "mode": "CONFORMANCE",
+      "input": {
+        "grantId": "grant-0001",
+        "verifierIdentity": "verifier-a",
+        "records": [
+          {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "epoch": "e1",
+            "sequence": 1,
+            "contentHash": "h1",
+            "decision": "ALLOW",
+            "appliedAt": "2026-12-30T00:00:02Z"
+          },
+          {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "epoch": "e1",
+            "sequence": 2,
+            "contentHash": "h2",
+            "decision": "DENY",
+            "appliedAt": "2026-12-30T00:00:01Z"
+          }
+        ]
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "ORDER_CONFLICT",
+        "decision": null,
+        "choose": null
+      }
+    },
+    {
+      "id": "order-conflict-replicas",
+      "title": "Two replicas report the same records in different order.",
+      "mode": "CONFORMANCE",
+      "input": {
+        "grantId": "grant-0001",
+        "verifierIdentity": "verifier-a",
+        "records": [
+          {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "epoch": "e1",
+            "sequence": 1,
+            "contentHash": "h1",
+            "decision": "ALLOW",
+            "appliedAt": "2026-12-30T00:00:01Z"
+          },
+          {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "epoch": "e1",
+            "sequence": 2,
+            "contentHash": "h2",
+            "decision": "DENY",
+            "appliedAt": "2026-12-30T00:00:02Z"
+          }
+        ],
+        "replicaOrders": [
+          [
+            "e1:1:h1",
+            "e1:2:h2"
+          ],
+          [
+            "e1:2:h2",
+            "e1:1:h1"
+          ]
+        ]
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "ORDER_CONFLICT",
+        "decision": null,
+        "choose": null
+      }
+    },
+    {
+      "id": "same-sequence-different-content",
+      "title": "The same sequence number carries different content.",
+      "mode": "CONFORMANCE",
+      "input": {
+        "grantId": "grant-0001",
+        "verifierIdentity": "verifier-a",
+        "records": [
+          {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "epoch": "e1",
+            "sequence": 2,
+            "contentHash": "h2-a",
+            "decision": "ALLOW",
+            "appliedAt": "2026-12-30T00:00:01Z"
+          },
+          {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "epoch": "e1",
+            "sequence": 2,
+            "contentHash": "h2-b",
+            "decision": "ALLOW",
+            "appliedAt": "2026-12-30T00:00:02Z"
+          }
+        ]
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "SAME_SEQUENCE_DIFFERENT_CONTENT",
+        "decision": null,
+        "choose": null
+      }
+    },
+    {
+      "id": "epoch-gap",
+      "title": "A verifier epoch change without a transition record makes sequences incomparable.",
+      "mode": "CONFORMANCE",
+      "input": {
+        "grantId": "grant-0001",
+        "verifierIdentity": "verifier-a",
+        "records": [
+          {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "epoch": "e1",
+            "sequence": 5,
+            "contentHash": "h5",
+            "decision": "ALLOW",
+            "appliedAt": "2026-12-30T00:00:01Z"
+          },
+          {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "epoch": "e2",
+            "sequence": 1,
+            "contentHash": "h6",
+            "decision": "DENY",
+            "appliedAt": "2026-12-30T00:00:02Z"
+          }
+        ]
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "EPOCH_GAP",
+        "decision": null,
+        "choose": null
+      }
+    },
+    {
+      "id": "epoch-with-transition",
+      "title": "A recorded epoch transition makes the sequences comparable; latest governs.",
+      "mode": "CONFORMANCE",
+      "input": {
+        "grantId": "grant-0001",
+        "verifierIdentity": "verifier-a",
+        "records": [
+          {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "epoch": "e1",
+            "sequence": 5,
+            "contentHash": "h5",
+            "decision": "ALLOW",
+            "appliedAt": "2026-12-30T00:00:01Z"
+          },
+          {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "epoch": "e2",
+            "sequence": 1,
+            "contentHash": "h6",
+            "decision": "DENY",
+            "appliedAt": "2026-12-30T00:00:02Z"
+          }
+        ],
+        "transitions": [
+          {
+            "verifierIdentity": "verifier-a",
+            "fromEpoch": "e1",
+            "toEpoch": "e2"
+          }
+        ]
+      },
+      "expect": {
+        "verdict": "EVALUATED",
+        "reason": null,
+        "decision": "DENY",
+        "governing": {
+          "epoch": "e2",
+          "sequence": 1,
+          "contentHash": "h6"
+        }
+      }
+    },
+    {
+      "id": "authority-instant-unspecified-reliance",
+      "title": "A governing rule that depends on the authority instant but names none is NOT_EVALUABLE in reliance.",
+      "mode": "RELIANCE",
+      "input": {
+        "grantId": "grant-0001",
+        "verifierIdentity": "verifier-a",
+        "records": [
+          {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "epoch": "e1",
+            "sequence": 1,
+            "contentHash": "h1",
+            "decision": "ALLOW",
+            "appliedAt": "2026-12-30T00:00:01Z"
+          }
+        ],
+        "governingRule": {
+          "dependsOnAuthorityInstant": true,
+          "instant": "unspecified"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "AUTHORITY_INSTANT_UNSPECIFIED",
+        "decision": null,
+        "choose": null
+      }
+    },
+    {
+      "id": "authority-instant-not-read-in-conformance",
+      "title": "The same governing rule in CONFORMANCE mode never reads the authority instant.",
+      "mode": "CONFORMANCE",
+      "input": {
+        "grantId": "grant-0001",
+        "verifierIdentity": "verifier-a",
+        "records": [
+          {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "epoch": "e1",
+            "sequence": 1,
+            "contentHash": "h1",
+            "decision": "ALLOW",
+            "appliedAt": "2026-12-30T00:00:01Z"
+          }
+        ],
+        "governingRule": {
+          "dependsOnAuthorityInstant": true,
+          "instant": "unspecified"
+        }
+      },
+      "expect": {
+        "verdict": "EVALUATED",
+        "reason": null,
+        "decision": "ALLOW",
+        "governing": {
+          "epoch": "e1",
+          "sequence": 1,
+          "contentHash": "h1"
+        }
+      }
+    },
+    {
+      "id": "authority-evidence-absent",
+      "title": "No authority evidence at all.",
+      "mode": "CONFORMANCE",
+      "input": {
+        "grantId": "grant-0001",
+        "verifierIdentity": "verifier-a",
+        "records": []
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "AUTHORITY_EVIDENCE_ABSENT",
+        "decision": null,
+        "choose": null
+      }
+    },
+    {
+      "id": "evidence-scope-mismatch",
+      "title": "A record belongs to another grant or verifier identity.",
+      "mode": "CONFORMANCE",
+      "input": {
+        "grantId": "grant-0001",
+        "verifierIdentity": "verifier-a",
+        "records": [
+          {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "epoch": "e1",
+            "sequence": 1,
+            "contentHash": "h1",
+            "decision": "ALLOW",
+            "appliedAt": "2026-12-30T00:00:01Z"
+          },
+          {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-b",
+            "epoch": "e1",
+            "sequence": 2,
+            "contentHash": "h2",
+            "decision": "DENY",
+            "appliedAt": "2026-12-30T00:00:02Z"
+          }
+        ]
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "EVIDENCE_SCOPE_MISMATCH",
+        "decision": null,
+        "choose": null
+      }
+    },
+    {
+      "id": "sequence-scope-invalid",
+      "title": "A record without an epoch cannot be scoped.",
+      "mode": "CONFORMANCE",
+      "input": {
+        "grantId": "grant-0001",
+        "verifierIdentity": "verifier-a",
+        "records": [
+          {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "sequence": 1,
+            "contentHash": "h1",
+            "decision": "ALLOW",
+            "appliedAt": "2026-12-30T00:00:01Z"
+          }
+        ]
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "SEQUENCE_SCOPE_INVALID",
+        "decision": null,
+        "choose": null
+      }
+    },
+    {
+      "id": "consistent-allow",
+      "title": "Positive control: one agreed order with consistent appliedAt.",
+      "mode": "CONFORMANCE",
+      "input": {
+        "grantId": "grant-0001",
+        "verifierIdentity": "verifier-a",
+        "records": [
+          {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "epoch": "e1",
+            "sequence": 1,
+            "contentHash": "h1",
+            "decision": "ALLOW",
+            "appliedAt": "2026-12-30T00:00:01Z"
+          },
+          {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "epoch": "e1",
+            "sequence": 2,
+            "contentHash": "h2",
+            "decision": "ALLOW",
+            "appliedAt": "2026-12-30T00:00:02Z"
+          }
+        ]
+      },
+      "expect": {
+        "verdict": "EVALUATED",
+        "reason": null,
+        "decision": "ALLOW",
+        "governing": {
+          "epoch": "e1",
+          "sequence": 2,
+          "contentHash": "h2"
+        }
+      }
+    }
+  ],
+  "invariance": [
+    {
+      "id": "authority-effective-at-invariance",
+      "title": "Adding, changing or removing authorityEffectiveAt leaves the conformance verdict identical.",
+      "mode": "CONFORMANCE",
+      "variants": [
+        {
+          "name": "absent",
+          "input": {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "records": [
+              {
+                "grantId": "grant-0001",
+                "verifierIdentity": "verifier-a",
+                "epoch": "e1",
+                "sequence": 1,
+                "contentHash": "h1",
+                "decision": "ALLOW",
+                "appliedAt": "2026-12-30T00:00:01Z"
+              },
+              {
+                "grantId": "grant-0001",
+                "verifierIdentity": "verifier-a",
+                "epoch": "e1",
+                "sequence": 2,
+                "contentHash": "h2",
+                "decision": "ALLOW",
+                "appliedAt": "2026-12-30T00:00:02Z"
+              }
+            ]
+          }
+        },
+        {
+          "name": "present-early",
+          "input": {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "records": [
+              {
+                "grantId": "grant-0001",
+                "verifierIdentity": "verifier-a",
+                "epoch": "e1",
+                "sequence": 1,
+                "contentHash": "h1",
+                "decision": "ALLOW",
+                "appliedAt": "2026-12-30T00:00:01Z",
+                "authorityEffectiveAt": "2026-12-29T00:00:00Z"
+              },
+              {
+                "grantId": "grant-0001",
+                "verifierIdentity": "verifier-a",
+                "epoch": "e1",
+                "sequence": 2,
+                "contentHash": "h2",
+                "decision": "ALLOW",
+                "appliedAt": "2026-12-30T00:00:02Z",
+                "authorityEffectiveAt": "2026-12-29T00:00:00Z"
+              }
+            ]
+          }
+        },
+        {
+          "name": "present-late",
+          "input": {
+            "grantId": "grant-0001",
+            "verifierIdentity": "verifier-a",
+            "records": [
+              {
+                "grantId": "grant-0001",
+                "verifierIdentity": "verifier-a",
+                "epoch": "e1",
+                "sequence": 1,
+                "contentHash": "h1",
+                "decision": "ALLOW",
+                "appliedAt": "2026-12-30T00:00:01Z",
+                "authorityEffectiveAt": "2026-12-31T23:59:59Z"
+              },
+              {
+                "grantId": "grant-0001",
+                "verifierIdentity": "verifier-a",
+                "epoch": "e1",
+                "sequence": 2,
+                "contentHash": "h2",
+                "decision": "ALLOW",
+                "appliedAt": "2026-12-30T00:00:02Z",
+                "authorityEffectiveAt": "2026-12-31T00:00:00Z"
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "verdict": "EVALUATED",
+        "reason": null,
+        "decision": "ALLOW",
+        "governing": {
+          "epoch": "e1",
+          "sequence": 2,
+          "contentHash": "h2"
+        }
+      }
+    }
+  ]
+}

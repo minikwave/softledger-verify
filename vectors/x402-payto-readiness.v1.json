@@ -1,0 +1,375 @@
+{
+  "schema": "softledger-verify.x402-payto-readiness.v1",
+  "source": {
+    "topic": "x402 payTo readiness (receiver can actually receive the settlement asset) and payout destination classification",
+    "note": "Offline evaluation of a caller-supplied observation. The library never talks to a chain. ready=false always yields decision ASK."
+  },
+  "readinessVectors": [
+    {
+      "id": "solana-not-configured",
+      "title": "payTo is not configured",
+      "input": {
+        "chain": "solana",
+        "address": "oDdwcvmGkByrnWcuDb7FNscvrfWPpiHNnUiKjWpuUPPx",
+        "configured": false
+      },
+      "expect": {
+        "status": "NOT_CONFIGURED",
+        "ready": false,
+        "decision": "ASK"
+      }
+    },
+    {
+      "id": "solana-invalid-address",
+      "title": "address is not a Solana public key",
+      "input": {
+        "chain": "solana",
+        "address": "not-a-solana-address",
+        "configured": true
+      },
+      "expect": {
+        "status": "INVALID_ADDRESS",
+        "ready": false,
+        "decision": "ASK"
+      }
+    },
+    {
+      "id": "solana-observation-missing",
+      "title": "no observation supplied; a missing observation is not ready",
+      "input": {
+        "chain": "solana",
+        "address": "oDdwcvmGkByrnWcuDb7FNscvrfWPpiHNnUiKjWpuUPPx",
+        "configured": true,
+        "expectedMint": "Fcf1Edq7s9bkvVYFM1Yaq7omwhqd66qPkCD7DBXBmz3M",
+        "observed": null
+      },
+      "expect": {
+        "status": "OBSERVATION_INCOMPLETE",
+        "ready": false,
+        "decision": "ASK"
+      }
+    },
+    {
+      "id": "solana-ata-observation-missing",
+      "title": "observation has no ATA lookup",
+      "input": {
+        "chain": "solana",
+        "address": "oDdwcvmGkByrnWcuDb7FNscvrfWPpiHNnUiKjWpuUPPx",
+        "configured": true,
+        "expectedMint": "Fcf1Edq7s9bkvVYFM1Yaq7omwhqd66qPkCD7DBXBmz3M",
+        "observed": {}
+      },
+      "expect": {
+        "status": "OBSERVATION_INCOMPLETE",
+        "ready": false,
+        "decision": "ASK"
+      }
+    },
+    {
+      "id": "solana-ata-missing",
+      "title": "associated token account does not exist",
+      "input": {
+        "chain": "solana",
+        "address": "oDdwcvmGkByrnWcuDb7FNscvrfWPpiHNnUiKjWpuUPPx",
+        "configured": true,
+        "expectedMint": "Fcf1Edq7s9bkvVYFM1Yaq7omwhqd66qPkCD7DBXBmz3M",
+        "observed": {
+          "ata": {
+            "exists": false
+          }
+        }
+      },
+      "expect": {
+        "status": "ACCOUNT_NOT_FOUND",
+        "ready": false,
+        "decision": "ASK"
+      }
+    },
+    {
+      "id": "solana-owner-mismatch",
+      "title": "ATA is owned by another address",
+      "input": {
+        "chain": "solana",
+        "address": "oDdwcvmGkByrnWcuDb7FNscvrfWPpiHNnUiKjWpuUPPx",
+        "configured": true,
+        "expectedMint": "Fcf1Edq7s9bkvVYFM1Yaq7omwhqd66qPkCD7DBXBmz3M",
+        "observed": {
+          "ata": {
+            "exists": true,
+            "owner": "5U1wkLf1jMTwgYXaMQgtLTrhsTtZNhvsgCYDGfrYGny5",
+            "mint": "Fcf1Edq7s9bkvVYFM1Yaq7omwhqd66qPkCD7DBXBmz3M",
+            "frozen": false
+          }
+        }
+      },
+      "expect": {
+        "status": "OWNER_MISMATCH",
+        "ready": false,
+        "decision": "ASK"
+      }
+    },
+    {
+      "id": "solana-mint-mismatch",
+      "title": "ATA holds a different mint than the settlement asset",
+      "input": {
+        "chain": "solana",
+        "address": "oDdwcvmGkByrnWcuDb7FNscvrfWPpiHNnUiKjWpuUPPx",
+        "configured": true,
+        "expectedMint": "Fcf1Edq7s9bkvVYFM1Yaq7omwhqd66qPkCD7DBXBmz3M",
+        "observed": {
+          "ata": {
+            "exists": true,
+            "owner": "oDdwcvmGkByrnWcuDb7FNscvrfWPpiHNnUiKjWpuUPPx",
+            "mint": "aHFX6qnUpYdNouPMJPe6z559nRAcXsh3xCjJKwRySa7Q",
+            "frozen": false
+          }
+        }
+      },
+      "expect": {
+        "status": "MINT_MISMATCH",
+        "ready": false,
+        "decision": "ASK"
+      }
+    },
+    {
+      "id": "solana-frozen",
+      "title": "ATA is frozen",
+      "input": {
+        "chain": "solana",
+        "address": "oDdwcvmGkByrnWcuDb7FNscvrfWPpiHNnUiKjWpuUPPx",
+        "configured": true,
+        "expectedMint": "Fcf1Edq7s9bkvVYFM1Yaq7omwhqd66qPkCD7DBXBmz3M",
+        "observed": {
+          "ata": {
+            "exists": true,
+            "owner": "oDdwcvmGkByrnWcuDb7FNscvrfWPpiHNnUiKjWpuUPPx",
+            "mint": "Fcf1Edq7s9bkvVYFM1Yaq7omwhqd66qPkCD7DBXBmz3M",
+            "frozen": true
+          }
+        }
+      },
+      "expect": {
+        "status": "ACCOUNT_FROZEN",
+        "ready": false,
+        "decision": "ASK"
+      }
+    },
+    {
+      "id": "solana-ready",
+      "title": "ATA exists, owner and mint match, not frozen",
+      "input": {
+        "chain": "solana",
+        "address": "oDdwcvmGkByrnWcuDb7FNscvrfWPpiHNnUiKjWpuUPPx",
+        "configured": true,
+        "expectedMint": "Fcf1Edq7s9bkvVYFM1Yaq7omwhqd66qPkCD7DBXBmz3M",
+        "observed": {
+          "ata": {
+            "address": "MNRd7AuFNKAUEUZHKRueUDuQ5mS9K4Mbcrr5p4W695Je",
+            "exists": true,
+            "owner": "oDdwcvmGkByrnWcuDb7FNscvrfWPpiHNnUiKjWpuUPPx",
+            "mint": "Fcf1Edq7s9bkvVYFM1Yaq7omwhqd66qPkCD7DBXBmz3M",
+            "frozen": false,
+            "balanceAtomic": "0"
+          }
+        }
+      },
+      "expect": {
+        "status": "READY",
+        "ready": true,
+        "decision": "PROCEED"
+      }
+    },
+    {
+      "id": "algorand-not-configured",
+      "title": "Algorand payTo not configured",
+      "input": {
+        "chain": "algorand",
+        "address": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "configured": false
+      },
+      "expect": {
+        "status": "NOT_CONFIGURED",
+        "ready": false,
+        "decision": "ASK"
+      }
+    },
+    {
+      "id": "algorand-account-not-found",
+      "title": "Algorand account does not exist",
+      "input": {
+        "chain": "algorand",
+        "address": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "configured": true,
+        "observed": {
+          "exists": false
+        }
+      },
+      "expect": {
+        "status": "ACCOUNT_NOT_FOUND",
+        "ready": false,
+        "decision": "ASK"
+      }
+    },
+    {
+      "id": "algorand-not-opted-in",
+      "title": "account has not opted in to the settlement asset",
+      "input": {
+        "chain": "algorand",
+        "address": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "configured": true,
+        "observed": {
+          "exists": true,
+          "optedIn": false,
+          "algoMicro": 1000000
+        }
+      },
+      "expect": {
+        "status": "MINT_NOT_OPTED_IN",
+        "ready": false,
+        "decision": "ASK"
+      }
+    },
+    {
+      "id": "algorand-zero-algo",
+      "title": "account has zero fee-asset balance",
+      "input": {
+        "chain": "algorand",
+        "address": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "configured": true,
+        "observed": {
+          "exists": true,
+          "optedIn": true,
+          "algoMicro": 0
+        }
+      },
+      "expect": {
+        "status": "ACCOUNT_UNFUNDED",
+        "ready": false,
+        "decision": "ASK"
+      }
+    },
+    {
+      "id": "algorand-ready",
+      "title": "account exists, opted in and funded",
+      "input": {
+        "chain": "algorand",
+        "address": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "configured": true,
+        "observed": {
+          "exists": true,
+          "optedIn": true,
+          "algoMicro": 1000000
+        }
+      },
+      "expect": {
+        "status": "READY",
+        "ready": true,
+        "decision": "PROCEED"
+      }
+    },
+    {
+      "id": "eip155-ready",
+      "title": "EVM address is receivable",
+      "input": {
+        "chain": "eip155",
+        "address": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+        "configured": true,
+        "observed": {
+          "exists": true,
+          "hasCode": false
+        }
+      },
+      "expect": {
+        "status": "READY",
+        "ready": true,
+        "decision": "PROCEED"
+      }
+    },
+    {
+      "id": "eip155-not-deployed",
+      "title": "EVM address is unobserved as deployed and the observer says no code",
+      "input": {
+        "chain": "eip155",
+        "address": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+        "configured": true,
+        "observed": {
+          "exists": false,
+          "hasCode": false
+        }
+      },
+      "expect": {
+        "status": "ACCOUNT_NOT_FOUND",
+        "ready": false,
+        "decision": "ASK"
+      }
+    },
+    {
+      "id": "unsupported-chain",
+      "title": "chain family is not supported",
+      "input": {
+        "chain": "cosmos",
+        "address": "cosmos1abc",
+        "configured": true
+      },
+      "expect": {
+        "status": "UNSUPPORTED_CHAIN",
+        "ready": false,
+        "decision": "ASK"
+      }
+    }
+  ],
+  "destinationVectors": [
+    {
+      "id": "matches-payto",
+      "input": {
+        "expectedPayTo": "oDdwcvmGkByrnWcuDb7FNscvrfWPpiHNnUiKjWpuUPPx",
+        "destination": "oDdwcvmGkByrnWcuDb7FNscvrfWPpiHNnUiKjWpuUPPx",
+        "expectedAmountMinor": "1000000",
+        "amountMinor": "1000000"
+      },
+      "expect": {
+        "verdict": "matches_payto",
+        "reachesPayTo": true
+      }
+    },
+    {
+      "id": "payout-redirected",
+      "input": {
+        "expectedPayTo": "oDdwcvmGkByrnWcuDb7FNscvrfWPpiHNnUiKjWpuUPPx",
+        "destination": "5U1wkLf1jMTwgYXaMQgtLTrhsTtZNhvsgCYDGfrYGny5",
+        "expectedAmountMinor": "1000000",
+        "amountMinor": "1000000"
+      },
+      "expect": {
+        "verdict": "payout_redirected",
+        "reachesPayTo": false
+      }
+    },
+    {
+      "id": "destination-unobserved",
+      "input": {
+        "expectedPayTo": "oDdwcvmGkByrnWcuDb7FNscvrfWPpiHNnUiKjWpuUPPx",
+        "destination": "",
+        "expectedAmountMinor": "1000000",
+        "amountMinor": "1000000"
+      },
+      "expect": {
+        "verdict": "destination_unobserved",
+        "reachesPayTo": false
+      }
+    },
+    {
+      "id": "amount-mismatch",
+      "input": {
+        "expectedPayTo": "oDdwcvmGkByrnWcuDb7FNscvrfWPpiHNnUiKjWpuUPPx",
+        "destination": "oDdwcvmGkByrnWcuDb7FNscvrfWPpiHNnUiKjWpuUPPx",
+        "expectedAmountMinor": "1000000",
+        "amountMinor": "999999"
+      },
+      "expect": {
+        "verdict": "amount_mismatch",
+        "reachesPayTo": true
+      }
+    }
+  ]
+}
