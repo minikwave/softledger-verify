@@ -164,9 +164,11 @@ independent.
 | Profile identifier is exactly `nti.revocation.promptness/1` | `NTI_PROMPTNESS_PROFILE` | `unsupported-profile` |
 | Ordering prerequisite: commit, quorum and authenticated verifier position (identity, epoch, sequence); unknown order → `NOT_EVALUABLE` | `orderingEstablishedFrom`, `normalizePosition` | `ordering-commit-missing`, `ordering-quorum-missing`, `unknown-order-with-zero-delay`, `position-missing`, `position-scope-mismatch` |
 | `received_at` / `applied_at` missing → `NOT_EVALUABLE`, `delayMs: null`, never zero delay | `parseTime`, `TIME_MISSING` | `received-at-missing`, `applied-at-missing` |
-| Invalid time or `applied_at` before `received_at` → `NOT_EVALUABLE` | `TIME_INVALID`, `APPLIED_BEFORE_RECEIVED` | `time-invalid`, `applied-before-received` |
-| Within bound (inclusive) → `PASS`; over bound → `FAIL` on this layer only | `evaluateRevocationPromptness` | `within-delay-bound`, `exactly-at-bound`, `over-bound` |
-| No bound named → at most `ALLOW_CONDITIONAL`; invalid bound → `NOT_EVALUABLE` | `normalizeDelayBound` | `no-bound-named`, `invalid-bound` |
+| Invalid time or `applied_at` before `received_at` (negative delay) → `NOT_EVALUABLE`, never a pass and never zero | `TIME_INVALID`, `APPLIED_BEFORE_RECEIVED` | `time-invalid`, `applied-before-received` |
+| Within bound (inclusive; at-bound is within) → `PASS`; over bound → `FAIL` on this layer only | `evaluateRevocationPromptness` | `within-delay-bound`, `exactly-at-bound`, `over-bound` |
+| `delay_bound_source` is `profile-named`, `deployment-named` or `unnamed`; an unnamed bound is not applied and is at most `ALLOW_CONDITIONAL`; an unknown value is `NOT_EVALUABLE`; a supplied bound with no declared source is recorded as `deployment-named` | `normalizeDelayBound`, `declaredDelayBoundSource` | `delay-bound-source-profile-named`, `delay-bound-source-deployment-named`, `delay-bound-source-unnamed-with-value`, `delay-bound-source-invalid`, `no-bound-named`, `invalid-bound` |
+| `clock_basis` is `verifier_reported` (default; carries `clock_basis_caveat: VERIFIER_REPORTED_DELAY_NOT_INDEPENDENT_PROOF`) or `independently_witnessed`; an unknown value is `NOT_EVALUABLE` | `normalizeClockBasis`, `NTI_PROMPTNESS_CLOCK_CAVEAT`, `delaySource` | `clock-basis-independently-witnessed`, `clock-basis-invalid`, all other rows |
+| `promptness_verdict` sits beside `application_verdict` (`NOT_EVALUATED_HERE`); a promptness `FAIL` never rewrites post-application correctness | `promptness_verdict`, `application_verdict`, `postApplicationCorrectness` | `over-bound`, `clock-basis-invalid` |
 | `applied_at` source is the authenticated verifier position; delay is verifier-reported | `appliedAtSource`, `delaySource` | all rows |
 
 ## End-of-block anchor — `src/block-snapshot.js`

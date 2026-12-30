@@ -21,7 +21,7 @@ settlement in one API.
 | x402 settlement reference | `@softledgers/verify/x402-settlement` | How a SettleResponse reference grades: `accepted` / `unknown` / `malformed` / `none`, with whitespace-only kept distinct from the empty string |
 | x402 payTo readiness | `@softledgers/verify/x402-payto` | Whether the payTo recipient can actually receive the settlement asset, and whether a payout reached payTo instead of another account |
 | MPP expected recipient binding | `@softledgers/verify/mpp-binding` | Whether the recipient a challenge presents is expected for a client with no person in the loop: records keyed by `(realm, paymentMethod, network)`, method-specific state comparison (a proxy implementation swap changes a storage slot, not the code), `NOT_EVALUABLE` for an uncompleted check, and first-payment policies that require a published record to **name** the recipient |
-| NTI revocation promptness | `@softledgers/verify/nti-revocation-promptness` | `nti.revocation.promptness/1`: the verifier's `received_at` → `applied_at` delay against `delay_bound`, evaluated only where ordering is established; missing times are `NOT_EVALUABLE`, never zero delay |
+| NTI revocation promptness | `@softledgers/verify/nti-revocation-promptness` | `nti.revocation.promptness/1`: the verifier's `received_at` → `applied_at` delay against `delay_bound` (`delay_bound_source` profile-named / deployment-named / unnamed), evaluated only where ordering is established, with an explicit `clock_basis`; `promptness_verdict` sits beside `application_verdict`; missing times or a negative delay are `NOT_EVALUABLE` (never zero), at-bound is within, and an unnamed bound is at most `ALLOW_CONDITIONAL` |
 | WIMSE attempt receipts | `@softledgers/verify/wimse-attempt` | `attemptId` idempotency, `unknown = HOLD_RECONCILE`, `withdrawn/expired = FINAL_DECLINE`, late re-presentation on the same record |
 | W3C NOT_EVALUABLE | `@softledgers/verify/w3c-not-evaluable` | Whether an authority order can be evaluated at all; conflicts fail closed with **no** choice |
 | CFRG ML-DSA context | `@softledgers/verify/cfrg-mldsa-context` | Omitted vs explicit-empty context as **different cases**; label vs implementation checks |
@@ -48,6 +48,15 @@ expected-recipient discussion in the MPP core draft into an offline decision.
 explicit. `block-snapshot` gains the end-of-block N+1 anchor guard (block N's
 end-of-block storage is anchored on block N+1 at `txIndex` 0, never on block N
 at `txIndex` 0).
+
+Version 0.2.1 adds three record fields to the `nti.revocation.promptness/1`
+verdict: `delay_bound_source` (profile-named, deployment-named, or unnamed),
+`clock_basis` (verifier_reported or independently_witnessed, with the
+verifier-reported caveat kept in the record), and `promptness_verdict` beside
+`application_verdict`. An unnamed bound is never applied and stays at most
+`ALLOW_CONDITIONAL`; a bound supplied with no declared source is recorded as
+deployment-named. At-bound is within (inclusive), and a negative delay is
+`NOT_EVALUABLE`.
 
 Only the finality state machine is adapted from an existing SoftLedger Engine
 module (`finality.ts`). The four verification modules are new reference
@@ -201,18 +210,43 @@ const verdict = evaluateRevocationPromptness({
   ordering: { commit: true, quorum: true, positionAuthenticated: true },
   delayBoundSeconds: 60,
 });
-// verdict.verdict === "PASS", verdict.delayMs === 5000
+// verdict.verdict === "PASS", verdict.promptness_verdict === "PASS", verdict.delayMs === 5000
+// verdict.application_verdict === "NOT_EVALUATED_HERE" (never rewritten by this layer)
+// verdict.delay_bound_source === "deployment-named" (a supplied bound with no declared source)
+// verdict.clock_basis === "verifier_reported"; clock_basis_caveat === "VERIFIER_REPORTED_DELAY_NOT_INDEPENDENT_PROOF"
 // ordering missing or incomplete -> "NOT_EVALUABLE" (never a pass over unknown order)
 // missing time -> NOT_EVALUABLE with delayMs === null (never zero delay)
+// negative delay (applied_at before received_at) -> NOT_EVALUABLE (never a pass, never zero)
+// delay exactly at the bound -> "PASS" (at-bound is within, inclusive)
 // over the bound -> "FAIL" on this layer only; post-application correctness stays separate
-// no bound named -> at most "ALLOW_CONDITIONAL"
+// no bound named, or delay_bound_source "unnamed" -> at most "ALLOW_CONDITIONAL"
 ```
 
 Ordering and post-application correctness are a separate profile; this layer
-never changes their result. `receivedAt`/`appliedAt` are on the verifier's
+never changes their result. `promptness_verdict` is reported in the layer's
+own field beside `application_verdict` (which is always
+`"NOT_EVALUATED_HERE"` here), so an over-bound delay fails the promptness
+layer only.
+
+`delay_bound_source` names where the bound came from: `profile-named`,
+`deployment-named`, or `unnamed`. Pass `delay_bound_source` (or
+`delay_bound.source`) to declare it; a bound supplied without a declared
+source is recorded as `deployment-named`. An `unnamed` bound is not applied
+and the verdict stays at most `ALLOW_CONDITIONAL`. An unknown value is
+`NOT_EVALUABLE` (`DELAY_BOUND_SOURCE_INVALID`).
+
+`clock_basis` names what the times rest on: `verifier_reported` (the default)
+or `independently_witnessed`. `receivedAt`/`appliedAt` are on the verifier's
 own clock, and `appliedAt` is taken from the authenticated verifier position
-(logical verifier identity, epoch, sequence). The delay is therefore the
-verifier-reported delay, not independent proof of it.
+(logical verifier identity, epoch, sequence). With the default basis the
+record carries
+`clock_basis_caveat: "VERIFIER_REPORTED_DELAY_NOT_INDEPENDENT_PROOF"`: it
+measures the verifier-reported delay, not independent proof of it. An unknown
+value is `NOT_EVALUABLE` (`CLOCK_BASIS_INVALID`).
+
+A delay exactly equal to the bound is within it (`PASS`, inclusive). A
+negative delay (`applied_at` earlier than `received_at`) is `NOT_EVALUABLE`
+and is never turned into a pass or a zero delay.
 
 ### Block snapshot end-of-block anchor
 
@@ -386,7 +420,7 @@ canTransitionFinality("SETTLED", "FAILED");         // false
 | `vectors/settlement-asset-descriptor.v1.json` | 5 descriptors: OFFICIAL ready, TEST and UNOFFICIAL unavailable, two invalid shapes |
 | `vectors/cross-chain-receipt.v1.json` | Base receipt plus 14 variants: RECONCILED without anchor, SETTLED with a matching anchor, TEST asset / anchor mismatch / non-canonical / short depth / INDETERMINATE / pending settlement / not-accepted reference HOLD, FAILED finality fails, forbidden claims NOT_EVALUABLE |
 | `vectors/mpp-binding.v1.json` | 16 recipient-binding rows: prior-record match, payment-method key separation, proxy implementation swap, incomplete state observation, incomplete published lookup, conflicting published record, first-payment policies (`require-published-binding` names the recipient, `record-within-limit`, `ask-person`), prior-record conflict, split recipient, missing recorded state |
-| `vectors/nti-revocation-promptness.v1.json` | 16 promptness rows: within / exactly at / over bound, ordering commit / quorum missing, unknown order with zero delay, missing position, position scope mismatch, missing or invalid times, applied before received, no bound named, invalid bound, unsupported profile, snake_case field names |
+| `vectors/nti-revocation-promptness.v1.json` | 22 promptness rows: within / exactly at / over bound, ordering commit / quorum missing, unknown order with zero delay, missing position, position scope mismatch, missing or invalid times, applied before received, no bound named, invalid bound, unsupported profile, snake_case field names, delay_bound_source profile-named / deployment-named / unnamed / invalid, clock_basis independently_witnessed / invalid |
 | `vectors/end-of-block-anchor.v1.json` | Synthetic block N and N+1 headers for the end-of-block anchor guard, with a wrong-number header, a wrong-network header and the classic block-start anchor |
 
 Vector provenance notes are inside each file. No key material or signature

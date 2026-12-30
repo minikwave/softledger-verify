@@ -22,9 +22,20 @@
  *   - If either time is missing → NOT_EVALUABLE for delay, never a zero
  *     delay. A missing or invalid time never becomes 0 ms.
  *   - With no bound named → at most ALLOW_CONDITIONAL, on a bound being
- *     supplied.
- *   - `applied_at` earlier than `received_at` is NOT_EVALUABLE: it cannot
- *     be turned into a negative-delay pass.
+ *     supplied. `delay_bound_source` records where the bound came from:
+ *     `profile-named`, `deployment-named`, or `unnamed`. An unnamed bound is
+ *     never applied, so an unnamed source is at most ALLOW_CONDITIONAL.
+ *   - `clock_basis` records what the times rest on: `verifier_reported`
+ *     (the default) or `independently_witnessed`. A verifier-reported clock
+ *     carries the caveat in the record: it measures the verifier-reported
+ *     delay, not independent proof of it.
+ *   - `promptness_verdict` sits beside `application_verdict`. This layer
+ *     never computes or rewrites the application verdict; an over-bound
+ *     delay fails the promptness layer only.
+ *   - A delay exactly at the bound is within it: at-bound → PASS.
+ *   - `applied_at` earlier than `received_at` (negative delay) is
+ *     NOT_EVALUABLE: it cannot be turned into a pass, and never becomes a
+ *     zero delay.
  *
  * Offline and side-effect free. The caller supplies the times, the
  * authenticated position and the ordering evidence observation.
@@ -34,6 +45,22 @@ export const NTI_PROMPTNESS_PROFILE = "nti.revocation.promptness/1";
 export const NTI_PROMPTNESS_SCHEMA =
   "softledger.nti-revocation-promptness-verdict.v1";
 export const NTI_PROMPTNESS_LAYER = "promptness";
+
+export const NTI_PROMPTNESS_DELAY_BOUND_SOURCE = Object.freeze({
+  PROFILE_NAMED: "profile-named",
+  DEPLOYMENT_NAMED: "deployment-named",
+  UNNAMED: "unnamed",
+});
+
+export const NTI_PROMPTNESS_CLOCK_BASIS = Object.freeze({
+  VERIFIER_REPORTED: "verifier_reported",
+  INDEPENDENTLY_WITNESSED: "independently_witnessed",
+});
+
+export const NTI_PROMPTNESS_CLOCK_CAVEAT =
+  "VERIFIER_REPORTED_DELAY_NOT_INDEPENDENT_PROOF";
+
+export const NTI_PROMPTNESS_APPLICATION_VERDICT = "NOT_EVALUATED_HERE";
 
 export const NTI_PROMPTNESS_VERDICT = Object.freeze({
   PASS: "PASS",
@@ -47,6 +74,8 @@ export const NTI_PROMPTNESS_REASON = Object.freeze({
   DELAY_EXCEEDS_BOUND: "DELAY_EXCEEDS_BOUND",
   DELAY_BOUND_NOT_NAMED: "DELAY_BOUND_NOT_NAMED",
   DELAY_BOUND_INVALID: "DELAY_BOUND_INVALID",
+  DELAY_BOUND_SOURCE_INVALID: "DELAY_BOUND_SOURCE_INVALID",
+  CLOCK_BASIS_INVALID: "CLOCK_BASIS_INVALID",
   ORDERING_NOT_ESTABLISHED: "ORDERING_NOT_ESTABLISHED",
   TIME_MISSING: "TIME_MISSING",
   TIME_INVALID: "TIME_INVALID",
@@ -124,6 +153,39 @@ function parseTime(raw) {
   return { status: "OK", ms };
 }
 
+const DELAY_BOUND_SOURCES = new Set(
+  Object.values(NTI_PROMPTNESS_DELAY_BOUND_SOURCE),
+);
+const CLOCK_BASES = new Set(Object.values(NTI_PROMPTNESS_CLOCK_BASIS));
+
+function normalizeClockBasis(input) {
+  const raw = input?.clock_basis ?? input?.clockBasis;
+  if (raw === undefined || raw === null) {
+    return { status: "OK", basis: NTI_PROMPTNESS_CLOCK_BASIS.VERIFIER_REPORTED };
+  }
+  if (typeof raw !== "string" || !CLOCK_BASES.has(raw)) {
+    return { status: "INVALID", basis: null };
+  }
+  return { status: "OK", basis: raw };
+}
+
+function declaredDelayBoundSource(input) {
+  const candidates = [
+    input?.delay_bound_source,
+    input?.delayBoundSource,
+    input?.delay_bound && typeof input.delay_bound === "object"
+      ? input.delay_bound.source
+      : undefined,
+    input?.delayBound && typeof input.delayBound === "object"
+      ? input.delayBound.source
+      : undefined,
+  ];
+  for (const candidate of candidates) {
+    if (candidate !== undefined && candidate !== null) return candidate;
+  }
+  return undefined;
+}
+
 function normalizeDelayBound(input) {
   const candidates = [
     input?.delayBoundSeconds,
@@ -139,13 +201,49 @@ function normalizeDelayBound(input) {
       break;
     }
   }
+
+  const declared = declaredDelayBoundSource(input);
+  if (
+    declared !== undefined &&
+    (typeof declared !== "string" || !DELAY_BOUND_SOURCES.has(declared))
+  ) {
+    return { status: "INVALID_SOURCE", seconds: null, ms: null, source: null };
+  }
+
   if (raw === undefined || raw === null) {
-    return { status: "ABSENT", seconds: null, ms: null };
+    // No bound value in the record: whatever was declared, the bound is unnamed.
+    return {
+      status: "ABSENT",
+      seconds: null,
+      ms: null,
+      source: NTI_PROMPTNESS_DELAY_BOUND_SOURCE.UNNAMED,
+    };
   }
   if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0) {
-    return { status: "INVALID", seconds: null, ms: null };
+    return {
+      status: "INVALID",
+      seconds: null,
+      ms: null,
+      source:
+        declared ?? NTI_PROMPTNESS_DELAY_BOUND_SOURCE.DEPLOYMENT_NAMED,
+    };
   }
-  return { status: "OK", seconds: raw, ms: raw * 1000 };
+  if (declared === NTI_PROMPTNESS_DELAY_BOUND_SOURCE.UNNAMED) {
+    // A bound labelled unnamed is not applied: unnamed is at most
+    // ALLOW_CONDITIONAL, never a PASS or FAIL against a value.
+    return {
+      status: "ABSENT",
+      seconds: null,
+      ms: null,
+      source: NTI_PROMPTNESS_DELAY_BOUND_SOURCE.UNNAMED,
+    };
+  }
+  return {
+    status: "OK",
+    seconds: raw,
+    ms: raw * 1000,
+    source: declared ?? NTI_PROMPTNESS_DELAY_BOUND_SOURCE.DEPLOYMENT_NAMED,
+  };
 }
 
 function verdictResult({
@@ -158,12 +256,21 @@ function verdictResult({
   delayBound,
   position,
   profile,
+  clockBasis,
 }) {
+  const delaySource =
+    clockBasis === NTI_PROMPTNESS_CLOCK_BASIS.INDEPENDENTLY_WITNESSED
+      ? "INDEPENDENTLY_WITNESSED"
+      : clockBasis === NTI_PROMPTNESS_CLOCK_BASIS.VERIFIER_REPORTED
+        ? "VERIFIER_REPORTED"
+        : null;
   return {
     schema: NTI_PROMPTNESS_SCHEMA,
     profile,
     layer: NTI_PROMPTNESS_LAYER,
     verdict,
+    promptness_verdict: verdict,
+    application_verdict: NTI_PROMPTNESS_APPLICATION_VERDICT,
     pass: verdict === NTI_PROMPTNESS_VERDICT.PASS,
     fail: verdict === NTI_PROMPTNESS_VERDICT.FAIL,
     conditional: verdict === NTI_PROMPTNESS_VERDICT.ALLOW_CONDITIONAL,
@@ -177,8 +284,14 @@ function verdictResult({
     delayMs,
     delayBoundSeconds: delayBound?.seconds ?? null,
     delayBoundMs: delayBound?.ms ?? null,
+    delay_bound_source: delayBound?.source ?? null,
+    clock_basis: clockBasis,
+    clock_basis_caveat:
+      clockBasis === NTI_PROMPTNESS_CLOCK_BASIS.VERIFIER_REPORTED
+        ? NTI_PROMPTNESS_CLOCK_CAVEAT
+        : null,
     position,
-    delaySource: "VERIFIER_REPORTED",
+    delaySource,
     postApplicationCorrectness: "NOT_EVALUATED_HERE",
     independentOfApplicationRules: true,
     layerOnly: verdict === NTI_PROMPTNESS_VERDICT.FAIL,
@@ -202,12 +315,18 @@ function verdictResult({
  *   ordering?: { established?: boolean, commit?: boolean, quorum?: boolean,
  *                positionAuthenticated?: boolean },
  *   delayBoundSeconds?: number,
- *   delayBound?: { seconds?: number } | number,
- *   delay_bound?: { seconds?: number } | number
+ *   delayBound?: { seconds?: number, source?: string } | number,
+ *   delay_bound?: { seconds?: number, source?: string } | number,
+ *   delay_bound_source?: "profile-named" | "deployment-named" | "unnamed",
+ *   delayBoundSource?: "profile-named" | "deployment-named" | "unnamed",
+ *   clock_basis?: "verifier_reported" | "independently_witnessed",
+ *   clockBasis?: "verifier_reported" | "independently_witnessed"
  * }} input
  */
 export function evaluateRevocationPromptness(input) {
   const profile = input?.profile ?? NTI_PROMPTNESS_PROFILE;
+  const clock = normalizeClockBasis(input);
+  const clockBasis = clock.basis;
   const receivedRaw = input?.receivedAt ?? input?.received_at ?? null;
   const appliedRaw = input?.appliedAt ?? input?.applied_at ?? null;
   const position = normalizePosition(input?.position);
@@ -224,6 +343,35 @@ export function evaluateRevocationPromptness(input) {
       delayBound,
       position: null,
       profile,
+      clockBasis,
+    });
+  }
+  if (clock.status === "INVALID") {
+    return verdictResult({
+      verdict: NTI_PROMPTNESS_VERDICT.NOT_EVALUABLE,
+      reason: NTI_PROMPTNESS_REASON.CLOCK_BASIS_INVALID,
+      orderingEstablished: false,
+      receivedAt: typeof receivedRaw === "string" ? receivedRaw : null,
+      appliedAt: null,
+      delayMs: null,
+      delayBound,
+      position: null,
+      profile,
+      clockBasis: null,
+    });
+  }
+  if (delayBound.status === "INVALID_SOURCE") {
+    return verdictResult({
+      verdict: NTI_PROMPTNESS_VERDICT.NOT_EVALUABLE,
+      reason: NTI_PROMPTNESS_REASON.DELAY_BOUND_SOURCE_INVALID,
+      orderingEstablished: false,
+      receivedAt: typeof receivedRaw === "string" ? receivedRaw : null,
+      appliedAt: null,
+      delayMs: null,
+      delayBound,
+      position: null,
+      profile,
+      clockBasis,
     });
   }
 
@@ -238,6 +386,7 @@ export function evaluateRevocationPromptness(input) {
       delayBound,
       position: null,
       profile,
+      clockBasis,
     });
   }
   if (
@@ -254,6 +403,7 @@ export function evaluateRevocationPromptness(input) {
       delayBound,
       position,
       profile,
+      clockBasis,
     });
   }
 
@@ -270,6 +420,7 @@ export function evaluateRevocationPromptness(input) {
       delayBound,
       position,
       profile,
+      clockBasis,
     });
   }
 
@@ -290,6 +441,7 @@ export function evaluateRevocationPromptness(input) {
       delayBound,
       position,
       profile,
+      clockBasis,
     });
   }
 
@@ -305,6 +457,7 @@ export function evaluateRevocationPromptness(input) {
       delayBound,
       position,
       profile,
+      clockBasis,
     });
   }
 
@@ -319,6 +472,7 @@ export function evaluateRevocationPromptness(input) {
       delayBound,
       position,
       profile,
+      clockBasis,
     });
   }
   if (delayBound.status === "INVALID") {
@@ -332,6 +486,7 @@ export function evaluateRevocationPromptness(input) {
       delayBound,
       position,
       profile,
+      clockBasis,
     });
   }
 
@@ -350,5 +505,6 @@ export function evaluateRevocationPromptness(input) {
     delayBound,
     position,
     profile,
+    clockBasis,
   });
 }

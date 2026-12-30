@@ -13,7 +13,11 @@
       "ALLOW_CONDITIONAL"
     ],
     "prerequisite": "ordering established (commit, quorum, authenticated verifier position) — otherwise promptness is NOT_EVALUABLE",
-    "failScope": "FAIL applies to the promptness layer only; post-application correctness stays a separate profile"
+    "failScope": "FAIL applies to the promptness layer only; post-application correctness stays a separate profile",
+    "delay_bound_source": "profile-named | deployment-named | unnamed — an unnamed bound is not applied and is at most ALLOW_CONDITIONAL; a supplied bound with no declared source is recorded as deployment-named",
+    "clock_basis": "verifier_reported (default; carries the caveat that the verifier-reported delay is not independent proof) | independently_witnessed",
+    "promptness_verdict": "reported beside application_verdict (NOT_EVALUATED_HERE); FAIL applies to the promptness layer only",
+    "boundary": "at-bound is within (PASS, inclusive); negative delay (applied_at before received_at) is NOT_EVALUABLE"
   },
   "basePosition": {
     "verifierIdentity": "verifier-a",
@@ -463,6 +467,195 @@
         "delayMs": 5000,
         "orderingEstablished": true,
         "layerOnly": false
+      }
+    },
+    {
+      "id": "delay-bound-source-profile-named",
+      "title": "A bound named by the profile is recorded as profile-named",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "2026-12-30T10:00:05.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": true,
+          "positionAuthenticated": true
+        },
+        "delay_bound": {
+          "seconds": 60,
+          "source": "profile-named"
+        }
+      },
+      "expect": {
+        "verdict": "PASS",
+        "reason": "WITHIN_DELAY_BOUND",
+        "delayMs": 5000,
+        "orderingEstablished": true,
+        "layerOnly": false,
+        "delayBoundSource": "profile-named",
+        "clockBasis": "verifier_reported",
+        "delaySource": "VERIFIER_REPORTED"
+      }
+    },
+    {
+      "id": "delay-bound-source-deployment-named",
+      "title": "A bound supplied by the deployment with its declared source is recorded as deployment-named",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "2026-12-30T10:00:05.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": true,
+          "positionAuthenticated": true
+        },
+        "delayBoundSeconds": 60,
+        "delay_bound_source": "deployment-named"
+      },
+      "expect": {
+        "verdict": "PASS",
+        "reason": "WITHIN_DELAY_BOUND",
+        "delayMs": 5000,
+        "orderingEstablished": true,
+        "layerOnly": false,
+        "delayBoundSource": "deployment-named",
+        "clockBasis": "verifier_reported",
+        "delaySource": "VERIFIER_REPORTED"
+      }
+    },
+    {
+      "id": "delay-bound-source-unnamed-with-value",
+      "title": "A bound labelled unnamed is not applied — at most ALLOW_CONDITIONAL",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "2026-12-30T10:00:05.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": true,
+          "positionAuthenticated": true
+        },
+        "delayBoundSeconds": 60,
+        "delay_bound_source": "unnamed"
+      },
+      "expect": {
+        "verdict": "ALLOW_CONDITIONAL",
+        "reason": "DELAY_BOUND_NOT_NAMED",
+        "delayMs": 5000,
+        "orderingEstablished": true,
+        "layerOnly": false,
+        "delayBoundSource": "unnamed"
+      }
+    },
+    {
+      "id": "delay-bound-source-invalid",
+      "title": "An unknown delay_bound_source is not evaluable",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "2026-12-30T10:00:05.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": true,
+          "positionAuthenticated": true
+        },
+        "delayBoundSeconds": 60,
+        "delay_bound_source": "operator-named"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "DELAY_BOUND_SOURCE_INVALID",
+        "delayMs": null,
+        "orderingEstablished": false,
+        "layerOnly": false,
+        "delayBoundSource": null
+      }
+    },
+    {
+      "id": "clock-basis-independently-witnessed",
+      "title": "An independently witnessed clock basis is recorded without the verifier-reported caveat",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "2026-12-30T10:00:05.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": true,
+          "positionAuthenticated": true
+        },
+        "delayBoundSeconds": 60,
+        "clock_basis": "independently_witnessed"
+      },
+      "expect": {
+        "verdict": "PASS",
+        "reason": "WITHIN_DELAY_BOUND",
+        "delayMs": 5000,
+        "orderingEstablished": true,
+        "layerOnly": false,
+        "delayBoundSource": "deployment-named",
+        "clockBasis": "independently_witnessed",
+        "delaySource": "INDEPENDENTLY_WITNESSED"
+      }
+    },
+    {
+      "id": "clock-basis-invalid",
+      "title": "An unknown clock_basis is not evaluable",
+      "input": {
+        "verifierIdentity": "verifier-a",
+        "receivedAt": "2026-12-30T10:00:00.000Z",
+        "appliedAt": "2026-12-30T10:00:05.000Z",
+        "position": {
+          "verifierIdentity": "verifier-a",
+          "epoch": "e1",
+          "sequence": 42,
+          "contentHash": "application-record-hash-42"
+        },
+        "ordering": {
+          "commit": true,
+          "quorum": true,
+          "positionAuthenticated": true
+        },
+        "delayBoundSeconds": 60,
+        "clock_basis": "verifier_asserted"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "CLOCK_BASIS_INVALID",
+        "delayMs": null,
+        "orderingEstablished": false,
+        "layerOnly": false,
+        "clockBasis": null,
+        "delaySource": null
       }
     }
   ]

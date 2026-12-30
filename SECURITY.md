@@ -52,8 +52,10 @@ Examples of verdict-breaking behavior:
 - a record made under another realm, payment method or network vouches for
   the current payment;
 - `evaluateRevocationPromptness` returns `PASS` over an unestablished order, a
-  missing time becomes a zero delay, or a promptness `FAIL` changes
-  post-application correctness;
+  missing time becomes a zero delay, a negative delay is turned into a pass,
+  an `unnamed` bound is applied or passes, a `verifier_reported` clock basis
+  is recorded without its caveat, or a promptness `FAIL` changes
+  post-application correctness or `application_verdict`;
 - `resolveEndOfBlockAnchor` returns an anchor on block N at `txIndex` 0, or
   falls back to block N when block N+1 is unavailable;
 - `createPermitPool` waits without a positive finite timeout, or

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://softledger-verify.local/schemas/nti-revocation-promptness-verdict.v1.schema.json",
   "title": "NTI revocation promptness verdict v1 (nti.revocation.promptness/1)",
-  "description": "Output of the separate promptness layer. Promptness is evaluated only where ordering is established; a missing time is null delay, never zero. FAIL applies to this layer only.",
+  "description": "Output of the separate promptness layer. Promptness is evaluated only where ordering is established; a missing time is null delay, never zero. A delay exactly at the bound is within it (inclusive). A negative delay is NOT_EVALUABLE. delay_bound_source names where the bound came from and an unnamed source is at most ALLOW_CONDITIONAL. clock_basis carries the verifier-reported caveat in the record. promptness_verdict sits beside application_verdict; FAIL applies to this layer only and never rewrites post-application correctness.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,6 +10,8 @@
     "profile",
     "layer",
     "verdict",
+    "promptness_verdict",
+    "application_verdict",
     "pass",
     "fail",
     "conditional",
@@ -21,6 +23,9 @@
     "delayMs",
     "delayBoundSeconds",
     "delayBoundMs",
+    "delay_bound_source",
+    "clock_basis",
+    "clock_basis_caveat",
     "position",
     "delaySource",
     "postApplicationCorrectness",
@@ -35,6 +40,10 @@
     "verdict": {
       "enum": ["PASS", "FAIL", "NOT_EVALUABLE", "ALLOW_CONDITIONAL"]
     },
+    "promptness_verdict": {
+      "enum": ["PASS", "FAIL", "NOT_EVALUABLE", "ALLOW_CONDITIONAL"]
+    },
+    "application_verdict": { "const": "NOT_EVALUATED_HERE" },
     "pass": { "type": "boolean" },
     "fail": { "type": "boolean" },
     "conditional": { "type": "boolean" },
@@ -48,6 +57,15 @@
     "delayMs": { "type": ["number", "null"] },
     "delayBoundSeconds": { "type": ["number", "null"] },
     "delayBoundMs": { "type": ["number", "null"] },
+    "delay_bound_source": {
+      "enum": ["profile-named", "deployment-named", "unnamed", null]
+    },
+    "clock_basis": {
+      "enum": ["verifier_reported", "independently_witnessed", null]
+    },
+    "clock_basis_caveat": {
+      "enum": ["VERIFIER_REPORTED_DELAY_NOT_INDEPENDENT_PROOF", null]
+    },
     "position": {
       "oneOf": [
         { "type": "null" },
@@ -64,7 +82,9 @@
         }
       ]
     },
-    "delaySource": { "const": "VERIFIER_REPORTED" },
+    "delaySource": {
+      "enum": ["VERIFIER_REPORTED", "INDEPENDENTLY_WITNESSED", null]
+    },
     "postApplicationCorrectness": { "const": "NOT_EVALUATED_HERE" },
     "independentOfApplicationRules": { "const": true },
     "layerOnly": { "type": "boolean" },
@@ -75,10 +95,14 @@
       "if": { "properties": { "verdict": { "const": "PASS" } } },
       "then": {
         "properties": {
+          "promptness_verdict": { "const": "PASS" },
           "pass": { "const": true },
           "fail": { "const": false },
           "conditional": { "const": false },
-          "orderingEstablished": { "const": true }
+          "orderingEstablished": { "const": true },
+          "delay_bound_source": {
+            "enum": ["profile-named", "deployment-named"]
+          }
         }
       }
     },
@@ -86,11 +110,15 @@
       "if": { "properties": { "verdict": { "const": "FAIL" } } },
       "then": {
         "properties": {
+          "promptness_verdict": { "const": "FAIL" },
           "pass": { "const": false },
           "fail": { "const": true },
           "conditional": { "const": false },
           "layerOnly": { "const": true },
-          "orderingEstablished": { "const": true }
+          "orderingEstablished": { "const": true },
+          "delay_bound_source": {
+            "enum": ["profile-named", "deployment-named"]
+          }
         }
       }
     },
@@ -98,6 +126,7 @@
       "if": { "properties": { "verdict": { "const": "NOT_EVALUABLE" } } },
       "then": {
         "properties": {
+          "promptness_verdict": { "const": "NOT_EVALUABLE" },
           "pass": { "const": false },
           "fail": { "const": false },
           "conditional": { "const": false },
@@ -109,10 +138,41 @@
       "if": { "properties": { "verdict": { "const": "ALLOW_CONDITIONAL" } } },
       "then": {
         "properties": {
+          "promptness_verdict": { "const": "ALLOW_CONDITIONAL" },
           "pass": { "const": false },
           "fail": { "const": false },
           "conditional": { "const": true },
-          "orderingEstablished": { "const": true }
+          "orderingEstablished": { "const": true },
+          "delay_bound_source": { "const": "unnamed" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "clock_basis": { "const": "verifier_reported" } } },
+      "then": {
+        "properties": {
+          "clock_basis_caveat": {
+            "const": "VERIFIER_REPORTED_DELAY_NOT_INDEPENDENT_PROOF"
+          },
+          "delaySource": { "const": "VERIFIER_REPORTED" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "clock_basis": { "const": "independently_witnessed" } } },
+      "then": {
+        "properties": {
+          "clock_basis_caveat": { "const": null },
+          "delaySource": { "const": "INDEPENDENTLY_WITNESSED" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "clock_basis": { "const": null } } },
+      "then": {
+        "properties": {
+          "clock_basis_caveat": { "const": null },
+          "delaySource": { "const": null }
         }
       }
     }
