@@ -256,3 +256,34 @@ in [`PQC-TRANSITION-GUARD.md`](PQC-TRANSITION-GUARD.md).
 | ML-DSA parameter-set pins: `ML_DSA_44` published WD, `ML_DSA_65` editor's draft only, `ML_DSA_87` not named | `PQC_ALGORITHM_PINS`, `cryptosuiteParameterScope` | `PQ-13`, `PQ-14` |
 | JOSE composite `-07` keeps five algorithms; `ML-DSA-65-Ed25519` and `ML-DSA-87-Ed448` are `REMOVED_IN_DRAFT_07` | `classifyCompositeAlgorithm` | `CMP-01` … `CMP-08` |
 | Every delegation hop must show its signature algorithm; a missing label is not visible | `evaluateAlgorithmVisibility` | `VIS-01` … `VIS-03` |
+
+## W3C Agentproto handoff profile — `src/handoff-profile.js`, `schemas/handoff-profile-verdict.v1.schema.json`
+
+Source: the W3C Agent Protocol Community Group thread "Worked example of
+approval during an agent handoff" (`public-agentprotocol`, 2026-12-31) and the
+15-case approver-authority candidate (`Agent-Authority-Conformance/
+aps-conformance-suite` PR #318, `candidates/aeoess-approver-authority`). The
+profile layer sits over the receiver-verdict core; v0.3.0 modules are
+unchanged (additive v0.4.0-draft). Detail: [`HANDOFF-PROFILE.md`](HANDOFF-PROFILE.md).
+
+| Rule | Code | Vector |
+|---|---|---|
+| `approver_id` missing / blank → `NOT_EVALUABLE` `approver_id_missing` | approver check | `HP-10`, `HP-11` |
+| `approver_id` is an account other than the expected approver → `REFUSE` `approver_mismatch` | approver check | `HP-12` |
+| `expected_approver_id` absent or empty → `NOT_EVALUABLE` `expected_approver_missing` | `normalizeExpected` | `HP-13`, `HP-14` |
+| Required field missing on the approval side, the action side, or both → `NOT_EVALUABLE` `required_field_missing` | required-fields phase | `HP-15` … `HP-19` |
+| Required field present on both sides but different → `REFUSE` `required_field_value_mismatch` | required-fields phase | `HP-20` |
+| Record `required_fields` overrides the scenario list; `0` is a value | required-fields phase | `HP-21`, `HP-23`, `HP-24` |
+| Unknown or absent scenario → `NOT_EVALUABLE` `scenario_unknown`, never a throw | `resolveScenario` | `HP-25`, `HP-26`, `HP-30` |
+| Closed shape: unknown field at any level → `NOT_EVALUABLE` `unknown_field` with paths; `closed:false` reports and continues | `collectUnknownFields` | `HP-27` … `HP-29`, `HP-64` |
+| `change_recorded_at` after `performed_at` on an exact clock → `REFUSE` `change_recorded_after_action` | `evaluateChangeOrder` | `HP-31` |
+| Same-second change with no sequence, or a non-exact clock without a sequence → `NOT_EVALUABLE` `change_order_not_proven` | `orderInstants` | `HP-32`, `HP-34`, `HP-37`, `HP-39`, `HP-40` |
+| Same-second change ordered by `change_sequence` vs `action.sequence` | `orderInstants` | `HP-03`, `HP-33`, `HP-36` |
+| `change_recorded_at` null/blank → `NOT_EVALUABLE` `change_record_missing`; nothing performed falls back to `checked_at` | `evaluateChangeOrder` | `HP-35`, `HP-38` |
+| `revocation_policy: at_dispatch` (default), revoked before dispatch → `REFUSE` `authority_revoked_before_dispatch` | `evaluateAuthorityAtDispatch` | `HP-41`, `HP-44` |
+| `revocation_policy: at_approval` (or `authority_checked_at: approval`) → checked at approval only | `resolveRevocationPolicy` | `HP-05`, `HP-06` |
+| Same-second revocation without a sequence → `NOT_EVALUABLE` `authority_order_not_proven`; dispatch instant missing → `dispatch_instant_missing` | `evaluateAuthorityAtDispatch` | `HP-42`, `HP-46`, `HP-48` |
+| Unattributed later approval with different content → `HOLD_RECONFIRM` `conflicting_unattributed_approval`; reconfirmation resolves it | governing-approval selection | `HP-49` … `HP-51`, `HP-55` … `HP-57` |
+| Later approval from the expected approver supersedes; a known non-expected approver cannot replace | governing-approval selection | `HP-52` … `HP-54` |
+| Precedence `REFUSE` > `HOLD_RECONFIRM` > `NOT_EVALUABLE` > `ALLOW`; only `ALLOW` carries an effect | `finish`, `assertNoHandoffEffect` | `HP-58` … `HP-60` |
+| Malformed records never throw: `scenario_unknown`, and `evaluation_error` on a throwing getter | `evaluateHandoffProfile` catch | `HP-61` … `HP-63` |

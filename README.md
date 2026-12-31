@@ -48,6 +48,7 @@ an RPC URL or customer data.
 | WIMSE receiver verdict | `@softledgers/verify/wimse-receiver-verdict` | Four states for a delegated authorization: `ALLOW` / `REFUSE` / `STALE` / `NOT_EVALUABLE`, precedence proven mismatch → stale → unknown → allow; only `ALLOW` carries an effect, `NOT_EVALUABLE` asks a person, and `STALE` + `NOT_EVALUABLE` join the audit outcome list beside `ALLOW` / `REFUSE` |
 | WIMSE field_bindings | `@softledgers/verify/wimse-field-bindings` | Declarative `field_bindings` as RFC 6901 JSON Pointers: closed argument surface, `null` vs absent, whitespace-only strings, prototype traversal, fixed reason precedence, and `uses_remaining` (a new attempt does not create a new use) |
 | NIST PQC transition guard | `@softledgers/verify/pqc-transition-guard` | Transition dates from NIST CSRC (EC under 384 bits deprecated 2026-12-30, disallowed after 2027-12-31), ML-DSA parameter-set pins (`ML-DSA-44` published WD vs `ML-DSA-65` editor's draft), JOSE composite `-07` removed algorithms, and per-hop algorithm visibility |
+| Handoff profile (v0.4.0-draft) | `@softledgers/verify/handoff-profile` | The profile layer over the receiver verdict: `approver_id` missing (NOT_EVALUABLE) vs a different account (REFUSE), two-sided `required_fields`, unknown `scenario` never throws, `change_recorded_at` vs `performed_at` order (same second needs a sequence), authority at dispatch under `revocation_policy` (`at_dispatch` / `at_approval`), a conflicting unattributed later approval → `HOLD_RECONFIRM` (`conflicting_unattributed_approval`), and a closed shape reporting `unknown_field` |
 
 Every module ships with JSON test vectors under `vectors/` and a JSON Schema
 under `schemas/` where a record shape is defined.
@@ -87,6 +88,24 @@ the 31-case `field_bindings` KAT proposal for
 check. `pqc-transition-guard` pins the NIST CSRC transition dates of
 2026-12-30, the ML-DSA parameter sets, the JOSE composite `-07` algorithm set
 and algorithm visibility across a delegation chain.
+
+Version 0.4.0-draft adds one additive module: `handoff-profile`, the profile
+layer over the receiver-verdict core, following the W3C Agent Protocol
+Community Group thread "Worked example of approval during an agent handoff"
+(`public-agentprotocol`, 2026-12-31). It carries the handoff fields the core
+does not: `approver_id` (missing → `NOT_EVALUABLE` `approver_id_missing`, a
+different account → `REFUSE` `approver_mismatch`), `required_fields` checked on
+both the approval and the action, an unknown `scenario` that returns
+`NOT_EVALUABLE` `scenario_unknown` instead of throwing, `change_recorded_at`
+against `performed_at` (a late record refuses, a same-second record without a
+sequence is `NOT_EVALUABLE`), authority at dispatch (`revocation_policy:
+at_dispatch | at_approval`; revoked before dispatch → `REFUSE`
+`authority_revoked_before_dispatch`), a conflicting unattributed later approval
+(`HOLD_RECONFIRM` `conflicting_unattributed_approval`, a state of its own
+beside `NOT_EVALUABLE`), and a closed shape that reports `unknown_field`.
+Precedence `REFUSE` > `HOLD_RECONFIRM` > `NOT_EVALUABLE` > `ALLOW`; only
+`ALLOW` carries an effect. No v0.3.0 module changes behaviour; see
+[`docs/HANDOFF-PROFILE.md`](docs/HANDOFF-PROFILE.md).
 
 Only the finality state machine is adapted from an existing SoftLedger Engine
 module (`finality.ts`). The four verification modules are new reference
@@ -409,6 +428,45 @@ the verdict itself, so an audit list that recorded "authorized / denied"
 carries `STALE` and `NOT_EVALUABLE` as outcomes too; `summarizeReceiverVerdicts`
 counts the four outcomes.
 
+### Handoff profile (v0.4.0-draft)
+
+```js
+import { evaluateHandoffProfile } from "@softledgers/verify/handoff-profile";
+
+const order = {
+  approval: {
+    approver_id: "acct:customer-1",
+    content: { amount: 49, delivery_address: "12 Elm Street" },
+  },
+  action: {
+    content: { amount: 49, delivery_address: "12 Elm Street" },
+    performed_at: "2026-12-30T12:08:00Z",
+    sequence: 12,
+  },
+};
+
+const ok = evaluateHandoffProfile(
+  { ...order, scenario: "order_handoff", expected_approver_id: "acct:customer-1" },
+);
+// ok.verdict === "ALLOW", ok.reason === "approved", ok.effectCount === 1
+
+// approver_id missing -> NOT_EVALUABLE (approver_id_missing); a stranger -> REFUSE (approver_mismatch)
+// unknown scenario -> NOT_EVALUABLE (scenario_unknown), never throws
+// change_recorded_at after performed_at -> REFUSE (change_recorded_after_action)
+// same-second change with no sequence -> NOT_EVALUABLE (change_order_not_proven)
+// revocation_policy at_dispatch, revoked_at before performed_at -> REFUSE (authority_revoked_before_dispatch)
+// later approval with no approver_id naming another address -> HOLD_RECONFIRM (conflicting_unattributed_approval)
+```
+
+Precedence is fixed: `REFUSE` > `HOLD_RECONFIRM` > `NOT_EVALUABLE` > `ALLOW`.
+`HOLD_RECONFIRM` is its own state beside `NOT_EVALUABLE`: a later approval
+naming different content with no approver cannot override the principal's
+approval, but it is a conflicting signal, so dispatch is held until the
+principal reconfirms (`reconfirmation`). The record shape is closed by default:
+an unknown field at any level → `NOT_EVALUABLE` `unknown_field` with the paths
+in `unknownFields` (`{ closed: false }` reports them and continues). See
+[`docs/HANDOFF-PROFILE.md`](docs/HANDOFF-PROFILE.md).
+
 ### WIMSE field_bindings and uses_remaining
 
 ```js
@@ -554,6 +612,7 @@ canTransitionFinality("SETTLED", "FAILED");         // false
 | `vectors/wimse-receiver-verdict.v1.json` | 24 receiver verdict rows: ALLOW, at-bound STALE, REFUSE for each proven mismatch, NOT_EVALUABLE for each unknown prerequisite, precedence collisions, algorithm visibility |
 | `vectors/wimse-field-bindings.v1.json` | 31 field_bindings KAT cases (proposal for draft-ezell-wimse-delegation-interop-profile-04) across 10 groups + 7 uses_remaining rows |
 | `vectors/pqc-transition-guard.v1.json` | 16 transition-date rows, 8 JOSE composite labels against -07, 3 algorithm-visibility chains |
+| `vectors/handoff-profile.v1.json` | 64 handoff profile rows: clean baseline, approver_id missing / mismatch, required_fields on either or both sides and value mismatch, unknown scenario, closed shape and closed:false, change_recorded_at before / after / same-second without a sequence, authority at dispatch / at approval / same-second, conflicting unattributed approval and reconfirmation, precedence, malformed records |
 
 Vector provenance notes are inside each file. No key material or signature
 bytes are included.
@@ -599,6 +658,11 @@ The exact rule-to-code mapping is in
   2026-12-30; supersedes SP 800-131A and IR 8547); W3C VCWG *Quantum-Resistant
   Cryptosuites v1.0* (published WD: ML-DSA-44; editor's draft: ML-DSA-65);
   `draft-ietf-jose-pq-composite-sigs-07` (2026-11-23).
+- W3C Agent Protocol Community Group thread "Worked example of approval during
+  an agent handoff" (`public-agentprotocol`, 2026-12-31) and the 15-case
+  approver-authority candidate (`aps-conformance-suite` PR #318) — the handoff
+  profile layer: `approver_id`, `required_fields`, `scenario`,
+  `change_recorded_at` and authority at dispatch.
 
 ## Naming and license
 

@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://softledger-verify.local/schemas/handoff-profile-verdict.v1.schema.json",
+  "title": "Handoff profile verdict v1",
+  "description": "Output of evaluateHandoffProfile (softledger-verify v0.4.0-draft, additive). Four states: ALLOW (every profile check proven and satisfied, one effect), REFUSE (a proven mismatch or prohibited act), HOLD_RECONFIRM (a later unattributed approval conflicts with the approved content; hold dispatch and ask the principal to reconfirm), NOT_EVALUABLE (missing or unproven evidence, an unknown scenario or an unknown field). Precedence REFUSE > HOLD_RECONFIRM > NOT_EVALUABLE > ALLOW. Only ALLOW carries an effect.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "verdict",
+    "reason",
+    "reasons",
+    "effect",
+    "effectCount",
+    "actionable",
+    "askPerson",
+    "reconfirmRequired",
+    "scenario",
+    "closed",
+    "unknownFields",
+    "requiredFields",
+    "approverStatus",
+    "governingApproval",
+    "missingFields",
+    "mismatchedFields",
+    "changeOrder",
+    "revocationPolicy",
+    "authorityCheck",
+    "reconfirmed"
+  ],
+  "properties": {
+    "schema": { "const": "softledger-verify.handoff-profile.v1" },
+    "verdict": { "enum": ["ALLOW", "REFUSE", "HOLD_RECONFIRM", "NOT_EVALUABLE"] },
+    "reason": {
+      "enum": [
+        "approved",
+        "approver_id_missing",
+        "approver_mismatch",
+        "expected_approver_missing",
+        "required_field_missing",
+        "required_field_value_mismatch",
+        "required_fields_invalid",
+        "scenario_unknown",
+        "change_record_missing",
+        "change_recorded_after_action",
+        "change_order_not_proven",
+        "authority_revoked_before_dispatch",
+        "authority_order_not_proven",
+        "dispatch_instant_missing",
+        "conflicting_unattributed_approval",
+        "unknown_field",
+        "evaluation_error"
+      ]
+    },
+    "reasons": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "enum": [
+          "approved",
+          "approver_id_missing",
+          "approver_mismatch",
+          "expected_approver_missing",
+          "required_field_missing",
+          "required_field_value_mismatch",
+          "required_fields_invalid",
+          "scenario_unknown",
+          "change_record_missing",
+          "change_recorded_after_action",
+          "change_order_not_proven",
+          "authority_revoked_before_dispatch",
+          "authority_order_not_proven",
+          "dispatch_instant_missing",
+          "conflicting_unattributed_approval",
+          "unknown_field",
+          "evaluation_error"
+        ]
+      }
+    },
+    "effect": { "enum": ["ONE", "NONE"] },
+    "effectCount": { "enum": [0, 1] },
+    "actionable": { "type": "boolean" },
+    "askPerson": { "type": "boolean" },
+    "reconfirmRequired": { "type": "boolean" },
+    "scenario": { "type": ["string", "null"] },
+    "closed": { "type": "boolean" },
+    "unknownFields": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "requiredFields": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "approverStatus": { "enum": ["match", "missing", "mismatch", "unknown"] },
+    "governingApproval": { "enum": ["approval", "later_approval", "reconfirmation", null] },
+    "missingFields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["side", "field"],
+        "properties": {
+          "side": { "enum": ["approval", "action"] },
+          "field": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "mismatchedFields": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "changeOrder": {
+      "enum": ["not_applicable", "before", "after", "not_proven", "missing"]
+    },
+    "revocationPolicy": { "enum": ["at_dispatch", "at_approval", null] },
+    "authorityCheck": {
+      "enum": [
+        "not_applicable",
+        "checked_at_approval",
+        "no_revocation",
+        "present_at_dispatch",
+        "revoked_before_dispatch",
+        "order_not_proven",
+        "dispatch_instant_missing"
+      ]
+    },
+    "reconfirmed": { "type": "boolean" }
+  }
+}
