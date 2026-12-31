@@ -1,7 +1,7 @@
 {
   "name": "@softledgers/verify",
-  "version": "0.4.0-draft",
-  "description": "Dependency-free verification primitives for agent payments: x402 settlement reference and payTo readiness, MPP expected-recipient binding, WIMSE attempt receipts, the WIMSE receiver verdict (ALLOW / REFUSE / STALE / NOT_EVALUABLE), WIMSE field_bindings extraction, the handoff profile verdict (ALLOW / REFUSE / HOLD_RECONFIRM / NOT_EVALUABLE for approver_id, required_fields, scenario, change_recorded_at and authority at dispatch), W3C NOT_EVALUABLE authority-order verdicts, nti.revocation.promptness/1, CFRG ML-DSA context vectors, the NIST PQC transition guard, the SoftLedger finality profile, block snapshots with an end-of-block N+1 anchor guard, the settlement asset officiality guard, the cross-chain receipt and a deadline-bounded permit pool.",
+  "version": "0.4.0",
+  "description": "Dependency-free verification primitives for agent payments: x402 settlement reference and payTo readiness, MPP expected-recipient binding, WIMSE attempt receipts, the WIMSE receiver verdict (ALLOW / REFUSE / STALE / NOT_EVALUABLE), WIMSE field_bindings extraction, the handoff profile verdict (ALLOW / REFUSE / HOLD_RECONFIRM / NOT_EVALUABLE over approver_id, receiver-pinned required_fields with table provenance, scenario, change_recorded_at, an exact clock and authority at dispatch), W3C NOT_EVALUABLE authority-order verdicts, nti.revocation.promptness/1, CFRG ML-DSA context vectors, the NIST PQC transition guard, the SoftLedger finality profile, block snapshots with an end-of-block N+1 anchor guard, the settlement asset officiality guard, the cross-chain receipt and a deadline-bounded permit pool.",
   "type": "module",
   "license": "Apache-2.0",
   "engines": {

@@ -17,6 +17,27 @@
  * and the authority state at dispatch. v0.3.0 is left untouched; nothing here
  * changes an existing module.
  *
+ * v0.4.0 — receiver-pinned requirements (breaking-clean from v0.4.0-draft):
+ *   - The requirement table is the receiver's: `options.scenarios` when given
+ *     (source "receiver"), otherwise `DEFAULT_HANDOFF_SCENARIOS` (source
+ *     "default"). Every result records `requirementTableSource` and
+ *     `requirementTableDigest` (sha256 of the canonical resolved table) so the
+ *     receipt shows which table decided.
+ *   - A record's `required_fields` is additive only: the effective list is the
+ *     receiver-pinned scenario list UNION the record's additions. A record
+ *     list that omits any receiver-required field (including the empty list
+ *     `[]`) is `NOT_EVALUABLE` `required_fields_narrowed` (`narrowedFields`).
+ *   - `revocation_policy` is decided by the receiver (`options.revocationPolicy`,
+ *     default `strict` = at_dispatch). A record's `revocation_policy` or
+ *     `authority_checked_at` never selects the policy; with
+ *     `options.recordRevocationPolicy: "refuse"` a record that carries its own
+ *     `revocation_policy` is `NOT_EVALUABLE` `revocation_policy_self_issued`.
+ *   - The clock basis is a proven prerequisite: `record.clock` must be `exact`.
+ *     Omitted, `interval_straddle`, `holder_only` or unknown values are
+ *     `NOT_EVALUABLE` `clock_basis_not_proven`; only an `exact` clock lets a
+ *     timestamp comparison decide an order (sequence numbers still decide a
+ *     same-second pair).
+ *
  * Outcomes (fixed precedence: REFUSE > HOLD_RECONFIRM > NOT_EVALUABLE > ALLOW):
  *
  *   ALLOW            every profile check is proven and satisfied; one effect.
@@ -33,16 +54,20 @@
  *   NOT_EVALUABLE    missing or unproven evidence, never a pass: no approver
  *                    recorded, required field absent on either side, unknown
  *                    scenario, change order not proven, missing change record,
- *                    authority order not proven, or an unknown field in the
- *                    closed shape. Never throws.
+ *                    authority order not proven, a record that tries to narrow
+ *                    the receiver's required fields, a clock basis that is not
+ *                    proven exact, a self-issued revocation policy when the
+ *                    receiver refuses one, or an unknown field in the closed
+ *                    shape. Never throws.
  *
  * Fixed reason names follow the named cells agreed on the thread:
  *   approver_id_missing / approver_mismatch
- *   required_field_missing / required_field_value_mismatch
+ *   required_field_missing / required_field_value_mismatch / required_fields_narrowed
  *   scenario_unknown
  *   change_record_missing / change_recorded_after_action / change_order_not_proven
  *   authority_revoked_before_dispatch / authority_order_not_proven /
- *   dispatch_instant_missing
+ *   dispatch_instant_missing / revocation_policy_self_issued
+ *   clock_basis_not_proven
  *   conflicting_unattributed_approval
  *   unknown_field
  * plus `expected_approver_missing`, `required_fields_invalid` and the
@@ -50,10 +75,11 @@
  *
  * Time: instants must be ISO 8601 date-times with an explicit offset (Z or
  * ±hh:mm); anything else is treated as an unproven time, never as local time.
- * A same-second change or revocation proves no order: a sequence number on the
- * record (`change_sequence` / `revoke_sequence` against `action.sequence`) is
- * needed to show which came first. `clock` other than "exact" (for example
- * "interval_straddle" or "holder_only") makes timestamps unprovable the same way.
+ * The clock basis is proven only by `clock: "exact"`; omitted, "interval_straddle",
+ * "holder_only" or any other value is NOT_EVALUABLE `clock_basis_not_proven`.
+ * On an exact clock a same-second change or revocation proves no order: a
+ * sequence number on the record (`change_sequence` / `revoke_sequence` against
+ * `action.sequence`) is needed to show which came first.
  *
  * Closed shape: by default (`options.closed !== false`) any field outside the
  * profile shape — top level, inside `approval`, `action`, `reconfirmation` or a
@@ -61,6 +87,8 @@
  * with the paths in `unknownFields`. With `{ closed: false }` the unknown
  * fields are still reported in `unknownFields` and evaluation continues.
  */
+
+import { createHash } from "node:crypto";
 
 export const HANDOFF_PROFILE_SCHEMA = "softledger-verify.handoff-profile.v1";
 
@@ -87,6 +115,7 @@ export const HANDOFF_REASON = Object.freeze({
   REQUIRED_FIELD_MISSING: "required_field_missing",
   REQUIRED_FIELD_VALUE_MISMATCH: "required_field_value_mismatch",
   REQUIRED_FIELDS_INVALID: "required_fields_invalid",
+  REQUIRED_FIELDS_NARROWED: "required_fields_narrowed",
   SCENARIO_UNKNOWN: "scenario_unknown",
   CHANGE_RECORD_MISSING: "change_record_missing",
   CHANGE_RECORDED_AFTER_ACTION: "change_recorded_after_action",
@@ -94,6 +123,8 @@ export const HANDOFF_REASON = Object.freeze({
   AUTHORITY_REVOKED_BEFORE_DISPATCH: "authority_revoked_before_dispatch",
   AUTHORITY_ORDER_NOT_PROVEN: "authority_order_not_proven",
   DISPATCH_INSTANT_MISSING: "dispatch_instant_missing",
+  REVOCATION_POLICY_SELF_ISSUED: "revocation_policy_self_issued",
+  CLOCK_BASIS_NOT_PROVEN: "clock_basis_not_proven",
   CONFLICTING_UNATTRIBUTED_APPROVAL: "conflicting_unattributed_approval",
   UNKNOWN_FIELD: "unknown_field",
   EVALUATION_ERROR: "evaluation_error",
@@ -108,6 +139,7 @@ export const HANDOFF_REASON_VERDICT = Object.freeze({
   [HANDOFF_REASON.REQUIRED_FIELD_MISSING]: HANDOFF_VERDICT.NOT_EVALUABLE,
   [HANDOFF_REASON.REQUIRED_FIELD_VALUE_MISMATCH]: HANDOFF_VERDICT.REFUSE,
   [HANDOFF_REASON.REQUIRED_FIELDS_INVALID]: HANDOFF_VERDICT.NOT_EVALUABLE,
+  [HANDOFF_REASON.REQUIRED_FIELDS_NARROWED]: HANDOFF_VERDICT.NOT_EVALUABLE,
   [HANDOFF_REASON.SCENARIO_UNKNOWN]: HANDOFF_VERDICT.NOT_EVALUABLE,
   [HANDOFF_REASON.CHANGE_RECORD_MISSING]: HANDOFF_VERDICT.NOT_EVALUABLE,
   [HANDOFF_REASON.CHANGE_RECORDED_AFTER_ACTION]: HANDOFF_VERDICT.REFUSE,
@@ -115,6 +147,8 @@ export const HANDOFF_REASON_VERDICT = Object.freeze({
   [HANDOFF_REASON.AUTHORITY_REVOKED_BEFORE_DISPATCH]: HANDOFF_VERDICT.REFUSE,
   [HANDOFF_REASON.AUTHORITY_ORDER_NOT_PROVEN]: HANDOFF_VERDICT.NOT_EVALUABLE,
   [HANDOFF_REASON.DISPATCH_INSTANT_MISSING]: HANDOFF_VERDICT.NOT_EVALUABLE,
+  [HANDOFF_REASON.REVOCATION_POLICY_SELF_ISSUED]: HANDOFF_VERDICT.NOT_EVALUABLE,
+  [HANDOFF_REASON.CLOCK_BASIS_NOT_PROVEN]: HANDOFF_VERDICT.NOT_EVALUABLE,
   [HANDOFF_REASON.CONFLICTING_UNATTRIBUTED_APPROVAL]: HANDOFF_VERDICT.HOLD_RECONFIRM,
   [HANDOFF_REASON.UNKNOWN_FIELD]: HANDOFF_VERDICT.NOT_EVALUABLE,
   [HANDOFF_REASON.EVALUATION_ERROR]: HANDOFF_VERDICT.NOT_EVALUABLE,
@@ -127,15 +161,29 @@ export const HANDOFF_CLOCK_BASIS = Object.freeze({
 });
 
 export const HANDOFF_REVOCATION_POLICY = Object.freeze({
+  STRICT: "strict",
   AT_DISPATCH: "at_dispatch",
   AT_APPROVAL: "at_approval",
 });
 
+export const HANDOFF_REQUIREMENT_TABLE_SOURCE = Object.freeze({
+  DEFAULT: "default",
+  RECEIVER: "receiver",
+});
+
+export const HANDOFF_REVOCATION_POLICY_SOURCE = Object.freeze({
+  DEFAULT: "default",
+  RECEIVER: "receiver",
+});
+
 /**
  * Built-in scenario declarations. A scenario names the required fields that
- * must be present on BOTH sides (approval content and action content). Callers
- * declare their own table with `options.scenarios` (it replaces this table);
- * a scenario not in the effective table is `scenario_unknown`, never a throw.
+ * must be present on BOTH sides (approval content and action content). The
+ * receiver declares its own pinned table with `options.scenarios` (it replaces
+ * this table; the result records `requirementTableSource: "receiver"` and the
+ * table digest); a scenario not in the effective table is `scenario_unknown`,
+ * never a throw. A record's own `required_fields` may only add to the pinned
+ * list, never narrow it.
  */
 export const DEFAULT_HANDOFF_SCENARIOS = Object.freeze({
   order_handoff: Object.freeze({
@@ -274,27 +322,73 @@ function normalizeExpected(value) {
   return null;
 }
 
-function resolveRevocationPolicy(record) {
-  if (record.revocation_policy === HANDOFF_REVOCATION_POLICY.AT_APPROVAL) {
-    return HANDOFF_REVOCATION_POLICY.AT_APPROVAL;
+/**
+ * Resolve a scenario table into a canonical, comparable shape: every own key
+ * sorted, each value `{ required_fields: [...] }` when the entry is valid and
+ * `null` when it is not (so a malformed pin still changes the digest).
+ */
+function resolveRequirementTable(registry) {
+  const resolved = {};
+  for (const key of Object.keys(registry).sort()) {
+    const def = resolveScenario(registry, key);
+    resolved[key] = def ? { required_fields: [...def.required_fields] } : null;
   }
-  if (record.revocation_policy === HANDOFF_REVOCATION_POLICY.AT_DISPATCH) {
-    return HANDOFF_REVOCATION_POLICY.AT_DISPATCH;
-  }
-  if (record.authority_checked_at === "approval") return HANDOFF_REVOCATION_POLICY.AT_APPROVAL;
-  return HANDOFF_REVOCATION_POLICY.AT_DISPATCH;
+  return resolved;
+}
+
+function digestResolvedRequirementTable(resolved) {
+  return createHash("sha256").update(canonical(resolved)).digest("hex");
 }
 
 /**
- * Compare two instants. `exact` clock: the second decides when they differ; a
- * same-second pair is ordered only by sequence numbers. Any other clock makes
- * the timestamps unprovable and leaves the order to the sequence numbers.
+ * Digest of a receiver-pinned requirement table (sha256 hex over the canonical
+ * resolved table). Pass the same `options.scenarios` object to compare pins.
+ * @param {Record<string, { required_fields: string[] } | string[]>} [scenarios]
+ * @returns {string} 64-char lowercase hex sha256
+ */
+export function digestHandoffRequirementTable(scenarios) {
+  const registry = isPlainObject(scenarios) ? scenarios : DEFAULT_HANDOFF_SCENARIOS;
+  return digestResolvedRequirementTable(resolveRequirementTable(registry));
+}
+
+/**
+ * The revocation policy is the receiver's option, never the record's.
+ * `strict` (the default) and `at_dispatch` select at_dispatch; `at_approval`
+ * selects at_approval. An unknown value fails closed to strict at_dispatch.
+ */
+function resolveReceiverRevocationPolicy(opts) {
+  if (opts.revocationPolicy === HANDOFF_REVOCATION_POLICY.AT_APPROVAL) {
+    return {
+      policy: HANDOFF_REVOCATION_POLICY.AT_APPROVAL,
+      source: HANDOFF_REVOCATION_POLICY_SOURCE.RECEIVER,
+    };
+  }
+  if (
+    opts.revocationPolicy === HANDOFF_REVOCATION_POLICY.STRICT ||
+    opts.revocationPolicy === HANDOFF_REVOCATION_POLICY.AT_DISPATCH
+  ) {
+    return {
+      policy: HANDOFF_REVOCATION_POLICY.AT_DISPATCH,
+      source: HANDOFF_REVOCATION_POLICY_SOURCE.RECEIVER,
+    };
+  }
+  return {
+    policy: HANDOFF_REVOCATION_POLICY.AT_DISPATCH,
+    source: HANDOFF_REVOCATION_POLICY_SOURCE.DEFAULT,
+  };
+}
+
+/**
+ * Compare two instants. Only an explicitly `exact` clock lets the second
+ * decide when two instants differ; a same-second pair, and any record whose
+ * clock is not proven exact, is ordered only by sequence numbers (the clock
+ * guard separately makes a non-exact clock NOT_EVALUABLE).
  *
  * @returns {"before" | "after" | "same" | "not_proven"} where "same" means
  *   same second with no sequence proof, and "not_proven" means no proof either way.
  */
 function orderInstants({ earlierMs, laterMs, earlierSeq, laterSeq, clock }) {
-  const exact = clock === undefined || clock === HANDOFF_CLOCK_BASIS.EXACT;
+  const exact = clock === HANDOFF_CLOCK_BASIS.EXACT;
   const sequencesKnown = Number.isInteger(earlierSeq) && Number.isInteger(laterSeq);
   if (exact) {
     const aSec = Math.floor(earlierMs / 1000);
@@ -352,13 +446,9 @@ function evaluateChangeOrder(record, action) {
   };
 }
 
-function evaluateAuthorityAtDispatch(record, action) {
-  const applicable =
-    Object.hasOwn(record, "revocation_policy") ||
-    Object.hasOwn(record, "authority_checked_at") ||
-    Object.hasOwn(record, "revoked_at");
+function evaluateAuthorityAtDispatch(record, action, policy) {
+  const applicable = Object.hasOwn(record, "revoked_at") || Object.hasOwn(record, "authority_checked_at");
   if (!applicable) return { applicable: false };
-  const policy = resolveRevocationPolicy(record);
   if (policy === HANDOFF_REVOCATION_POLICY.AT_APPROVAL) {
     return { applicable: true, policy, status: "checked_at_approval", finding: null };
   }
@@ -426,13 +516,17 @@ function emptyResult() {
     scenario: null,
     closed: true,
     unknownFields: [],
+    requirementTableSource: null,
+    requirementTableDigest: null,
     requiredFields: [],
+    narrowedFields: [],
     approverStatus: "unknown",
     governingApproval: null,
     missingFields: [],
     mismatchedFields: [],
     changeOrder: "not_applicable",
     revocationPolicy: null,
+    revocationPolicySource: null,
     authorityCheck: "not_applicable",
     reconfirmed: false,
   };
@@ -474,7 +568,12 @@ function finish(out, findings) {
  * Never throws: malformed or hostile input resolves to NOT_EVALUABLE.
  *
  * @param {object} record
- * @param {{ closed?: boolean, scenarios?: Record<string, { required_fields: string[] } | string[]> }} [options]
+ * @param {{
+ *   closed?: boolean,
+ *   scenarios?: Record<string, { required_fields: string[] } | string[]>,
+ *   revocationPolicy?: "strict" | "at_dispatch" | "at_approval",
+ *   recordRevocationPolicy?: "ignore" | "refuse",
+ * }} [options] receiver-pinned options (never taken from the record)
  * @returns {object} verdict record (see `schemas/handoff-profile-verdict.v1.schema.json`)
  */
 export function evaluateHandoffProfile(record, options) {
@@ -500,9 +599,20 @@ function evaluate(record, options, out) {
   const closed = opts.closed !== false;
   out.closed = closed;
 
+  // The requirement table belongs to the receiver: options.scenarios when
+  // supplied, otherwise the built-in table. The result carries its source and
+  // digest so the receipt pins which table decided. This runs before the
+  // record is read so that even a fail-closed evaluation_error carries it.
+  const receiverTable = isPlainObject(opts.scenarios) ? opts.scenarios : null;
+  const registry = receiverTable ?? DEFAULT_HANDOFF_SCENARIOS;
+  out.requirementTableSource = receiverTable
+    ? HANDOFF_REQUIREMENT_TABLE_SOURCE.RECEIVER
+    : HANDOFF_REQUIREMENT_TABLE_SOURCE.DEFAULT;
+  out.requirementTableDigest = digestResolvedRequirementTable(resolveRequirementTable(registry));
+
   const isRecord = isPlainObject(record);
-  const scenario = isRecord && typeof record.scenario === "string" ? record.scenario : null;
-  out.scenario = scenario;
+  out.scenario = isRecord && typeof record.scenario === "string" ? record.scenario : null;
+  const scenario = out.scenario;
 
   out.unknownFields = collectUnknownFields(record);
   if (closed && out.unknownFields.length > 0) {
@@ -512,7 +622,6 @@ function evaluate(record, options, out) {
     ]);
   }
 
-  const registry = isPlainObject(opts.scenarios) ? opts.scenarios : DEFAULT_HANDOFF_SCENARIOS;
   const scenarioDef = resolveScenario(registry, scenario);
   if (!scenarioDef) {
     return finish(out, [
@@ -520,18 +629,31 @@ function evaluate(record, options, out) {
     ]);
   }
 
-  let requiredFields;
+  // Receiver-pinned required fields, additive only. The record may add fields
+  // to check on both sides; a record list that omits any receiver-required
+  // field (including []) is refused as a narrowing attempt.
+  const tableFields = [...scenarioDef.required_fields];
+  let recordFields = null;
   if (Object.hasOwn(record, "required_fields") && record.required_fields !== undefined) {
     if (!isStringArray(record.required_fields)) {
       return finish(out, [
         { verdict: HANDOFF_VERDICT.NOT_EVALUABLE, reason: HANDOFF_REASON.REQUIRED_FIELDS_INVALID },
       ]);
     }
-    requiredFields = [...record.required_fields];
-  } else {
-    requiredFields = [...scenarioDef.required_fields];
+    recordFields = [...record.required_fields];
+  }
+  const narrowedFields = [];
+  const requiredFields = [...tableFields];
+  if (recordFields !== null) {
+    for (const field of tableFields) {
+      if (!recordFields.includes(field)) narrowedFields.push(field);
+    }
+    for (const field of recordFields) {
+      if (!requiredFields.includes(field)) requiredFields.push(field);
+    }
   }
   out.requiredFields = requiredFields;
+  out.narrowedFields = narrowedFields;
 
   const expected = normalizeExpected(record.expected_approver_id);
   const approval = isPlainObject(record.approval) ? record.approval : {};
@@ -613,6 +735,13 @@ function evaluate(record, options, out) {
 
   // 2. required_fields — checked on both sides. Absence on either side is not
   // evaluable; a value that differs between the approval and the action refuses.
+  // A record list that drops a receiver-required field is not evaluable.
+  if (narrowedFields.length > 0) {
+    findings.push({
+      verdict: HANDOFF_VERDICT.NOT_EVALUABLE,
+      reason: HANDOFF_REASON.REQUIRED_FIELDS_NARROWED,
+    });
+  }
   const missingFields = [];
   for (const field of requiredFields) {
     if (!hasField(governing.content, field)) missingFields.push({ side: "approval", field });
@@ -656,12 +785,37 @@ function evaluate(record, options, out) {
     if (change.finding) findings.push(change.finding);
   }
 
-  // 5. authority at dispatch under revocation_policy.
-  const authority = evaluateAuthorityAtDispatch(record, action);
+  // 5. authority at dispatch under the receiver's revocation policy. The
+  // record's own revocation_policy / authority_checked_at never select the
+  // policy; with recordRevocationPolicy "refuse" a record that carries its own
+  // revocation_policy is not evaluable.
+  const receiverPolicy = resolveReceiverRevocationPolicy(opts);
+  if (
+    opts.recordRevocationPolicy === "refuse" &&
+    Object.hasOwn(record, "revocation_policy") &&
+    !isMissingValue(record.revocation_policy)
+  ) {
+    findings.push({
+      verdict: HANDOFF_VERDICT.NOT_EVALUABLE,
+      reason: HANDOFF_REASON.REVOCATION_POLICY_SELF_ISSUED,
+    });
+  }
+  const authority = evaluateAuthorityAtDispatch(record, action, receiverPolicy.policy);
   if (authority.applicable) {
     out.revocationPolicy = authority.policy;
+    out.revocationPolicySource = receiverPolicy.source;
     out.authorityCheck = authority.status;
     if (authority.finding) findings.push(authority.finding);
+  }
+
+  // 6. clock basis — the receiver requires a proven exact clock. Omitted,
+  // interval_straddle, holder_only or any unknown value leaves every timestamp
+  // unprovable and is never a pass.
+  if (record.clock !== HANDOFF_CLOCK_BASIS.EXACT) {
+    findings.push({
+      verdict: HANDOFF_VERDICT.NOT_EVALUABLE,
+      reason: HANDOFF_REASON.CLOCK_BASIS_NOT_PROVEN,
+    });
   }
 
   return finish(out, findings);
