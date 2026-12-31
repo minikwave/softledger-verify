@@ -197,3 +197,62 @@ a bound and abandoned queries that kept holding permits until timeout
 | A saturated pool answers `TIMEOUT` after the bound | `createPermitPool` |
 | Cleanup is awaited while the permit is still held, then the permit is released | `runWithHeldPermit` |
 | Close wakes waiting callers with `CLOSED`; abort wakes them with `ABORTED` | `pool.close`, `AbortSignal` |
+
+## WIMSE receiver verdict — `src/wimse-receiver-verdict.js`, `schemas/wimse-receiver-verdict.v1.schema.json`
+
+Source: the WIMSE WGLC comment on `draft-ietf-wimse-arch-09` §3.4.4·§3.4.5·§3.4.7
+— "authenticated identity is not an authorization verdict": the architecture
+separates authentication from authorization but does not state the receiver
+verdict when the authorization cannot be evaluated. The comment proposes
+`NOT_EVALUABLE` (security-context provenance unconfirmed, delegation chain
+incomplete, scope or policy unknown), `REFUSE` for a proven mismatch, `STALE`
+as a separate state, and adding not-evaluable / stale to the §3.4.5 audit list.
+
+| Rule | Code | Vector |
+|---|---|---|
+| All prerequisites proven and satisfied → `ALLOW`, one effect | `evaluateReceiverVerdict` ALLOW branch | `RV-01`, `RV-02` |
+| A validity instant at or before `evaluatedAt` → `STALE` (`EVIDENCE_STALE`), not a refusal | `freshnessState`, `EVIDENCE_STALE` | `RV-03`, `RV-04` |
+| A proven mismatch → `REFUSE`: invalid signature, identity mismatch, failed delegation-hop signature, violated scope, denied policy | REFUSE branches | `RV-05`, `RV-06`, `RV-07`, `RV-08`, `RV-09` |
+| Missing or unknown prerequisite → `NOT_EVALUABLE`, no effect, ask a person: unconfirmed provenance, incomplete chain, hop without an algorithm, unknown signature / identity / hop signature / scope / policy / freshness | NOT_EVALUABLE branches | `RV-10` … `RV-20`, `RV-23`, `RV-24` |
+| Precedence: REFUSE → STALE → NOT_EVALUABLE → ALLOW | phase order | `RV-21`, `RV-22`, `RV-23` |
+| The audit outcome vocabulary adds `STALE` and `NOT_EVALUABLE` beside `ALLOW` / `REFUSE` | `AUDIT_OUTCOMES`, `auditOutcome` | `test/wimse-receiver-verdict.test.mjs` |
+| Only `ALLOW` carries an effect; `assertNoEffect` refuses an effect on any other state | `effectCount`, `assertNoEffect` | `RV-01` … `RV-24` |
+
+## WIMSE `field_bindings` and `uses_remaining` — `src/wimse-field-bindings.js`
+
+Source: `draft-ezell-wimse-delegation-interop-profile-03` §3.2.1 note (declarative
+`field_bindings` extraction is tracked for -04) and the 31-case field_bindings
+KAT proposal for `-04`; the AIMS use-bound discussion for `uses_remaining` (a
+new attemptId starts a new attempt but does not create a new use).
+
+| Rule | Code | Vector |
+|---|---|---|
+| RFC 6901 decode once in order; `~01` is the literal key `~1`; `~2`, trailing `~`, missing leading `/` → `invalid_pointer` | `decodePointer` | `FB-KAT-04`, `05`, `09`, `10`, `11` |
+| Array index `0` or `[1-9][0-9]*`; `01`, `-`, non-numeric → `invalid_pointer`; out-of-range → absent | `resolvePointer` | `FB-KAT-08`, `12`, `13`, `14`, `15` |
+| `""` is the whole document; `"/"` is the empty-key member | `decodePointer`, `resolvePointer` | `FB-KAT-06`, `07` |
+| Traversal tokens `__proto__`, `constructor`, `prototype` after decoding, in pointers and leaf paths → `path_traversal_rejected` | traversal phase | `FB-KAT-16` … `18`, `29` |
+| Every scalar leaf (including `null`) must be covered; `/items/0/amount` covers that index only | `iterLeafPaths`, closed-surface phase | `FB-KAT-19` … `23` |
+| Bound `null` or absent key → `missing_bound_value`; `0` and `false` are values; a bound string is never trimmed | bound-value phase | `FB-KAT-02`, `03`, `27`, `28` |
+| Whitespace-only (U+3000, U+00A0, tabs, newlines, empty) → `whitespace_only_missing` | `isWhitespaceOnly` | `FB-KAT-24` … `26`, `30` |
+| Precedence `invalid_pointer` → `path_traversal_rejected` → `closed_surface_violation` → `missing_bound_value` → `whitespace_only_missing` → `authorized` | phase order | `FB-KAT-29` … `31` |
+| `uses_remaining`: positive integer grants one use (returns the remainder); `0` → `REFUSE USES_EXHAUSTED` with re-approval required; anything else → `NOT_EVALUABLE` | `evaluateUsesRemaining` | `UR-01` … `UR-07` |
+
+## NIST PQC transition guard — `src/pqc-transition-guard.js`
+
+Source: NIST CSRC *Cryptographic Algorithm Transitions* timelines, last
+updated 2026-12-30 (supersedes SP 800-131A transition guidance and IR 8547);
+W3C VCWG *Quantum-Resistant Cryptosuites v1.0* (as of 2026-12-31: published WD
+names ML-DSA-44 only, editor's draft adds ML-DSA-65);
+`draft-ietf-jose-pq-composite-sigs-07` (2026-11-23). The operator checklist is
+in [`PQC-TRANSITION-GUARD.md`](PQC-TRANSITION-GUARD.md).
+
+| Rule | Code | Vector |
+|---|---|---|
+| EC under 384 bits (P-224, P-256, Ed25519, K-233, K-283, B-233, B-283) deprecated from 2026-12-30 | `classicalTransitionStatus` | `PQ-01`, `PQ-02` |
+| After 2027-12-31 those curves are disallowed for signing / new key establishment; verifying is `LEGACY_USE_ONLY` | `classicalTransitionStatus` | `PQ-03`, `PQ-04`, `PQ-05` |
+| Unknown use on a disallowed date fails closed | `USE_UNKNOWN_FAIL_CLOSED` | `PQ-06` |
+| RSA and P-384+ deprecated after 2028-12-31, disallowed after 2032-12-31 | `classicalTransitionStatus` | `PQ-07` … `PQ-10` |
+| Missing or unparsable evaluation instant → `UNKNOWN`; unknown label → `UNKNOWN` | `EVALUATED_AT_INVALID`, `ALGORITHM_UNKNOWN` | `PQ-11`, `PQ-12` |
+| ML-DSA parameter-set pins: `ML_DSA_44` published WD, `ML_DSA_65` editor's draft only, `ML_DSA_87` not named | `PQC_ALGORITHM_PINS`, `cryptosuiteParameterScope` | `PQ-13`, `PQ-14` |
+| JOSE composite `-07` keeps five algorithms; `ML-DSA-65-Ed25519` and `ML-DSA-87-Ed448` are `REMOVED_IN_DRAFT_07` | `classifyCompositeAlgorithm` | `CMP-01` … `CMP-08` |
+| Every delegation hop must show its signature algorithm; a missing label is not visible | `evaluateAlgorithmVisibility` | `VIS-01` … `VIS-03` |

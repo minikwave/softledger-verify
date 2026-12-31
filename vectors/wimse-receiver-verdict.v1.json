@@ -1,0 +1,775 @@
+{
+  "schema": "softledger-verify.wimse-receiver-verdict-vector.v1",
+  "source": {
+    "topic": "WIMSE WGLC comment on draft-ietf-wimse-arch-09 §3.4.4·§3.4.5·§3.4.7 — receiver verdict when authorization cannot be evaluated (authenticated identity is not an authorization verdict)",
+    "note": "Synthetic inputs only. The four states ALLOW / REFUSE / STALE / NOT_EVALUABLE follow the WGLC proposal: a proven mismatch is REFUSE, staleness is its own state, and absent or unknown evidence is NOT_EVALUABLE — neither an allow nor a refusal."
+  },
+  "semantics": {
+    "precedence": [
+      "REFUSE (proven mismatch)",
+      "STALE (proven stale)",
+      "NOT_EVALUABLE (missing or unknown prerequisite)",
+      "ALLOW (all proven and satisfied)"
+    ],
+    "effectRule": "Only ALLOW carries an effect (effectCount 1); REFUSE, STALE and NOT_EVALUABLE carry none.",
+    "auditOutcomes": [
+      "ALLOW",
+      "REFUSE",
+      "STALE",
+      "NOT_EVALUABLE"
+    ]
+  },
+  "vectors": [
+    {
+      "id": "RV-01",
+      "description": "Every prerequisite proven and satisfied -> ALLOW with one effect",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "AUTHORIZED",
+        "effectCount": 1,
+        "askPerson": false,
+        "actionable": true
+      }
+    },
+    {
+      "id": "RV-02",
+      "description": "One millisecond before expiry is still FRESH",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:00:00.001Z"
+        }
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "AUTHORIZED",
+        "effectCount": 1,
+        "askPerson": false,
+        "actionable": true
+      }
+    },
+    {
+      "id": "RV-03",
+      "description": "Validity instant equal to the evaluation instant is STALE (not ALLOW, not REFUSE)",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:00:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "STALE",
+        "reason": "EVIDENCE_STALE",
+        "effectCount": 0,
+        "askPerson": false,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-04",
+      "description": "Past the validity instant -> STALE",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:05:00Z",
+          "validUntil": "2026-12-31T10:00:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "STALE",
+        "reason": "EVIDENCE_STALE",
+        "effectCount": 0,
+        "askPerson": false,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-05",
+      "description": "Invalid signature is a proven mismatch -> REFUSE",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "INVALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "SIGNATURE_INVALID",
+        "effectCount": 0,
+        "askPerson": false,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-06",
+      "description": "Authenticated identity that does not match the grant -> REFUSE",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MISMATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "IDENTITY_MISMATCH",
+        "effectCount": 0,
+        "askPerson": false,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-07",
+      "description": "One delegation hop whose signature fails -> REFUSE",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-44",
+              "signatureValid": true
+            },
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": false
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "DELEGATION_HOP_SIGNATURE_INVALID",
+        "effectCount": 0,
+        "askPerson": false,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-08",
+      "description": "Scope violated -> REFUSE",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "VIOLATED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "SCOPE_VIOLATION",
+        "effectCount": 0,
+        "askPerson": false,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-09",
+      "description": "Policy denies -> REFUSE",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "DENIED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "POLICY_DENIED",
+        "effectCount": 0,
+        "askPerson": false,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-10",
+      "description": "Security-context provenance unconfirmed -> NOT_EVALUABLE",
+      "input": {
+        "securityContext": {
+          "provenance": "UNCONFIRMED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "PROVENANCE_UNCONFIRMED",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-11",
+      "description": "Security context absent -> NOT_EVALUABLE (absence proves nothing)",
+      "input": {
+        "securityContext": "ABSENT",
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "PROVENANCE_UNCONFIRMED",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-12",
+      "description": "Delegation chain incomplete -> NOT_EVALUABLE",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": false,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "DELEGATION_CHAIN_INCOMPLETE",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-13",
+      "description": "A hop that does not show its signature algorithm -> NOT_EVALUABLE",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            },
+            {
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "ALGORITHM_NOT_VISIBLE",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false,
+        "algorithmsVisible": false
+      }
+    },
+    {
+      "id": "RV-14",
+      "description": "Signature state unknown -> NOT_EVALUABLE",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": null,
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "SIGNATURE_UNKNOWN",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-15",
+      "description": "Identity state unknown -> NOT_EVALUABLE",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "UNKNOWN",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "IDENTITY_UNKNOWN",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-16",
+      "description": "Hop algorithm visible but hop signature unknown -> NOT_EVALUABLE",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65"
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "DELEGATION_HOP_SIGNATURE_UNKNOWN",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-17",
+      "description": "Scope unknown -> NOT_EVALUABLE",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "UNKNOWN",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "SCOPE_UNKNOWN",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-18",
+      "description": "Policy unknown -> NOT_EVALUABLE",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "UNKNOWN",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "POLICY_UNKNOWN",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-19",
+      "description": "Missing freshness -> NOT_EVALUABLE (never treated as fresh)",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "FRESHNESS_UNKNOWN",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-20",
+      "description": "Unparsable validity instant -> NOT_EVALUABLE, never FRESH",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "not-a-date"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "FRESHNESS_UNKNOWN",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-21",
+      "description": "Precedence: a proven mismatch (invalid signature) refuses even when everything else is unknown",
+      "input": {
+        "signature": "INVALID"
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "SIGNATURE_INVALID",
+        "effectCount": 0,
+        "askPerson": false,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-22",
+      "description": "Precedence: proven staleness is reported before an unknown prerequisite",
+      "input": {
+        "securityContext": {
+          "provenance": "UNCONFIRMED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:05:00Z",
+          "validUntil": "2026-12-31T10:00:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "STALE",
+        "reason": "EVIDENCE_STALE",
+        "effectCount": 0,
+        "askPerson": false,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-23",
+      "description": "Empty input is NOT_EVALUABLE, never ALLOW",
+      "input": {},
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "PROVENANCE_UNCONFIRMED",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false
+      }
+    },
+    {
+      "id": "RV-24",
+      "description": "String hop shows its algorithm; its signature state is unknown -> NOT_EVALUABLE",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            "ML-DSA-44-ES256"
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "DELEGATION_HOP_SIGNATURE_UNKNOWN",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false,
+        "algorithmsVisible": true
+      }
+    }
+  ]
+}

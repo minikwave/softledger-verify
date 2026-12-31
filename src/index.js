@@ -14,6 +14,9 @@
  *   settlement-asset       officiality guard: only OFFICIAL can be settled
  *   cross-chain-receipt    one payment event across execution / settlement / anchor legs
  *   bounded-wait           deadline-bounded permit pool and cleanup-before-release helper
+ *   wimse-receiver-verdict WIMSE receiver verdict: ALLOW / REFUSE / STALE / NOT_EVALUABLE
+ *   wimse-field-bindings   field_bindings extraction: RFC 6901 pointers, closed surface, uses_remaining
+ *   pqc-transition-guard   NIST PQC transition dates, ML-DSA parameter pins, JOSE composite -07, algorithm visibility
  */
 
 export * from "./x402-settlement.js";
@@ -28,3 +31,6 @@ export * from "./block-snapshot.js";
 export * from "./settlement-asset.js";
 export * from "./cross-chain-receipt.js";
 export * from "./bounded-wait.js";
+export * from "./wimse-receiver-verdict.js";
+export * from "./wimse-field-bindings.js";
+export * from "./pqc-transition-guard.js";

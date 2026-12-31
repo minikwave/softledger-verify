@@ -14,6 +14,21 @@ settlement in one API.
 - **No network, no chain client, no signer, no key material.** Every function is
   pure and takes an observation or a record as input.
 
+## Where this fits: SoftAgent · SoftLedger · PayChain v2 · SoftCard · SoftAccess
+
+| Layer | What it decides | Public artifact |
+|---|---|---|
+| 1 · **SoftAgent** | intent → policy → approval → execution → verification; `UNKNOWN` / `HOLD` goes to a person, only a pass runs once | `softagent-examples`, `softagent-report-recovery` |
+| 2 · **SoftLedger** | limits, budget reservation, idempotent kill switch, ledger, reconciliation — and the verification primitives in this package | `softledger-verify` (this repository) |
+| 3 · **PayChain v2** | the settlement rail and the shared receipt envelope (`x402 · MPP · A2A · UCP`) | `paychain-receipt-adapter` |
+
+**SoftCard** is the corporate card for AI agents on top of the third layer:
+every payment is checked against policy, approved, and receipted before it
+runs. **SoftAccess** is the browser review surface that picks which
+verification a developer session may run and blocks paid fallback. The
+chain-agnostic rules live here; nothing in this package holds a key, a wallet,
+an RPC URL or customer data.
+
 ## What is in this package
 
 | Module | Import path | What it decides |
@@ -30,6 +45,9 @@ settlement in one API.
 | Settlement asset descriptor | `@softledgers/verify/settlement-asset` | Which asset settles a payment: only `officiality: "OFFICIAL"` can be settled; `TEST` and `UNOFFICIAL` are `SETTLEMENT_ASSET_UNAVAILABLE` (HOLD) |
 | Cross-chain receipt | `@softledgers/verify/cross-chain-receipt` | One payment event across an execution leg, an optional settlement record and an optional anchor on an evidence chain: `SETTLED` only when an official asset leg is accepted and final and the optional anchor matches; `RECONCILED` without an anchor; everything else `HOLD`, never a bridge claim |
 | Bounded wait | `@softledgers/verify/bounded-wait` | A counting permit pool whose waiters always carry a positive finite `timeoutMs`: a saturated pool answers `TIMEOUT` after the bound, a rejected precheck consumes no permit, and cleanup is awaited before the permit is released |
+| WIMSE receiver verdict | `@softledgers/verify/wimse-receiver-verdict` | Four states for a delegated authorization: `ALLOW` / `REFUSE` / `STALE` / `NOT_EVALUABLE`, precedence proven mismatch → stale → unknown → allow; only `ALLOW` carries an effect, `NOT_EVALUABLE` asks a person, and `STALE` + `NOT_EVALUABLE` join the audit outcome list beside `ALLOW` / `REFUSE` |
+| WIMSE field_bindings | `@softledgers/verify/wimse-field-bindings` | Declarative `field_bindings` as RFC 6901 JSON Pointers: closed argument surface, `null` vs absent, whitespace-only strings, prototype traversal, fixed reason precedence, and `uses_remaining` (a new attempt does not create a new use) |
+| NIST PQC transition guard | `@softledgers/verify/pqc-transition-guard` | Transition dates from NIST CSRC (EC under 384 bits deprecated 2026-12-30, disallowed after 2027-12-31), ML-DSA parameter-set pins (`ML-DSA-44` published WD vs `ML-DSA-65` editor's draft), JOSE composite `-07` removed algorithms, and per-hop algorithm visibility |
 
 Every module ships with JSON test vectors under `vectors/` and a JSON Schema
 under `schemas/` where a record shape is defined.
@@ -57,6 +75,18 @@ verifier-reported caveat kept in the record), and `promptness_verdict` beside
 `ALLOW_CONDITIONAL`; a bound supplied with no declared source is recorded as
 deployment-named. At-bound is within (inclusive), and a negative delay is
 `NOT_EVALUABLE`.
+
+Version 0.3.0 adds three modules. `wimse-receiver-verdict` turns the WIMSE
+WGLC comment on `draft-ietf-wimse-arch-09` into a deterministic four-state
+receiver verdict (`ALLOW`, `REFUSE`, `STALE`, `NOT_EVALUABLE`): an
+authenticated identity is not an authorization verdict, a proven mismatch
+refuses, staleness is its own state, and absent or unknown evidence is
+`NOT_EVALUABLE` — no effect, ask a person. `wimse-field-bindings` implements
+the 31-case `field_bindings` KAT proposal for
+`draft-ezell-wimse-delegation-interop-profile-04` and the `uses_remaining`
+check. `pqc-transition-guard` pins the NIST CSRC transition dates of
+2026-12-30, the ML-DSA parameter sets, the JOSE composite `-07` algorithm set
+and algorithm visibility across a delegation chain.
 
 Only the finality state machine is adapted from an existing SoftLedger Engine
 module (`finality.ts`). The four verification modules are new reference
@@ -341,6 +371,105 @@ Receipts follow `schemas/wimse-attempt-receipt.v1.schema.json`:
 and `FINAL_DECLINE` carry none; `validUntil` cannot be extended by re-signing;
 `issuedAt` is immutable.
 
+### WIMSE receiver verdict
+
+```js
+import { evaluateReceiverVerdict } from "@softledgers/verify/wimse-receiver-verdict";
+
+const result = evaluateReceiverVerdict({
+  securityContext: { provenance: "VERIFIED" },
+  delegation: {
+    chainComplete: true,
+    hops: [{ algorithm: "ML-DSA-65", signatureValid: true }],
+  },
+  signature: "VALID",
+  identity: "MATCH",
+  scope: "SATISFIED",
+  policy: "PERMITTED",
+  freshness: {
+    evaluatedAt: "2026-12-31T10:00:00Z",
+    validUntil: "2026-12-31T10:05:00Z",
+  },
+});
+// result.verdict === "ALLOW", result.reason === "AUTHORIZED", result.effectCount === 1
+// validity instant at or before evaluatedAt -> "STALE" (EVIDENCE_STALE), effectCount 0
+// invalid signature, identity mismatch, failed hop signature, violated scope,
+//   denied policy -> "REFUSE"
+// unknown provenance, incomplete chain, a hop without an algorithm, or unknown
+//   signature / identity / scope / policy / freshness -> "NOT_EVALUABLE"
+//   (for example ALGORITHM_NOT_VISIBLE), effectCount 0, askPerson true
+```
+
+Precedence is fixed: a proven mismatch (REFUSE) first, then proven staleness
+(STALE), then anything unknown (NOT_EVALUABLE), and only then ALLOW. An
+authenticated identity is not an authorization verdict: absence of evidence
+proves neither the claim nor its negation, so a `NOT_EVALUABLE` row never
+produces an effect and never calls the presenter a failure. `auditOutcome` is
+the verdict itself, so an audit list that recorded "authorized / denied"
+carries `STALE` and `NOT_EVALUABLE` as outcomes too; `summarizeReceiverVerdicts`
+counts the four outcomes.
+
+### WIMSE field_bindings and uses_remaining
+
+```js
+import {
+  evaluateFieldBindings,
+  evaluateUsesRemaining,
+} from "@softledgers/verify/wimse-field-bindings";
+
+const out = evaluateFieldBindings(
+  {
+    field_bindings: [
+      { constraint_key: "path_prefix", pointer: "/destination/path" },
+      { constraint_key: "max_amount", pointer: "/amount" },
+    ],
+  },
+  { destination: { path: "/org/a/report.md" }, amount: 0 },
+);
+// out.decision === "ALLOW", out.reasonCode === "authorized"
+// out.extracted === { path_prefix: "/org/a/report.md", max_amount: 0 }
+
+evaluateFieldBindings(
+  { field_bindings: [{ constraint_key: "allowed_resources", pointer: "/a~01b" }] },
+  { "a~1b": "acct-1" },
+).extracted; // { allowed_resources: "acct-1" } — ~01 is the literal key ~1
+
+evaluateUsesRemaining(0); // REFUSE USES_EXHAUSTED — a new attemptId creates no new use
+```
+
+The deterministic order is `invalid_pointer` → `path_traversal_rejected` →
+`closed_surface_violation` → `missing_bound_value` →
+`whitespace_only_missing` → `authorized`. `null` and an absent key are both
+`missing_bound_value`; `0` and `false` are values; a bound string is kept
+byte-for-byte (never trimmed); a whitespace-only or empty string is
+`whitespace_only_missing`. `evaluateUsesRemaining` reads only the approval's
+`uses_remaining`: a positive integer grants one use, `0` refuses and asks the
+buyer to approve again, anything else is `NOT_EVALUABLE`.
+
+### NIST PQC transition guard
+
+```js
+import {
+  classicalTransitionStatus,
+  classifyCompositeAlgorithm,
+  cryptosuiteParameterScope,
+  evaluateAlgorithmVisibility,
+} from "@softledgers/verify/pqc-transition-guard";
+
+classicalTransitionStatus({
+  algorithm: "Ed25519",
+  use: "SIGNING",
+  evaluatedAt: "2026-12-31T00:00:00Z",
+}); // status "DEPRECATED"; disallowed after 2027-12-31, verifying then is LEGACY_USE_ONLY
+classifyCompositeAlgorithm("ML-DSA-65-Ed25519"); // "REMOVED_IN_DRAFT_07"
+cryptosuiteParameterScope("ML-DSA-65");           // "EDITORS_DRAFT_ONLY"
+evaluateAlgorithmVisibility([{ algorithm: "ML-DSA-44-ES256" }, {}]);
+// visible false, missingHops [1]
+```
+
+See [`docs/PQC-TRANSITION-GUARD.md`](docs/PQC-TRANSITION-GUARD.md) for the
+dates, version pins and checklist.
+
 ### W3C NOT_EVALUABLE
 
 ```js
@@ -422,6 +551,9 @@ canTransitionFinality("SETTLED", "FAILED");         // false
 | `vectors/mpp-binding.v1.json` | 16 recipient-binding rows: prior-record match, payment-method key separation, proxy implementation swap, incomplete state observation, incomplete published lookup, conflicting published record, first-payment policies (`require-published-binding` names the recipient, `record-within-limit`, `ask-person`), prior-record conflict, split recipient, missing recorded state |
 | `vectors/nti-revocation-promptness.v1.json` | 22 promptness rows: within / exactly at / over bound, ordering commit / quorum missing, unknown order with zero delay, missing position, position scope mismatch, missing or invalid times, applied before received, no bound named, invalid bound, unsupported profile, snake_case field names, delay_bound_source profile-named / deployment-named / unnamed / invalid, clock_basis independently_witnessed / invalid |
 | `vectors/end-of-block-anchor.v1.json` | Synthetic block N and N+1 headers for the end-of-block anchor guard, with a wrong-number header, a wrong-network header and the classic block-start anchor |
+| `vectors/wimse-receiver-verdict.v1.json` | 24 receiver verdict rows: ALLOW, at-bound STALE, REFUSE for each proven mismatch, NOT_EVALUABLE for each unknown prerequisite, precedence collisions, algorithm visibility |
+| `vectors/wimse-field-bindings.v1.json` | 31 field_bindings KAT cases (proposal for draft-ezell-wimse-delegation-interop-profile-04) across 10 groups + 7 uses_remaining rows |
+| `vectors/pqc-transition-guard.v1.json` | 16 transition-date rows, 8 JOSE composite labels against -07, 3 algorithm-visibility chains |
 
 Vector provenance notes are inside each file. No key material or signature
 bytes are included.
@@ -456,6 +588,17 @@ The exact rule-to-code mapping is in
   N+1 at `txIndex` 0.
 - IRTF CFRG draft-irtf-cfrg-cryptography-specification-03 verification-vector
   selection, runner pin `59291f9cd8df8df3f476e75dbf7c31d865abaab0`.
+- WIMSE WGLC comment on `draft-ietf-wimse-arch-09` §3.4.4·§3.4.5·§3.4.7 — receiver
+  verdict when authorization cannot be evaluated: `ALLOW` / `REFUSE` / `STALE` /
+  `NOT_EVALUABLE`, with `NOT_EVALUABLE` and `STALE` added to the audit outcome
+  list beside authorized / denied.
+- `draft-ezell-wimse-delegation-interop-profile-03` §3.2.1 `field_bindings` (the
+  -03 note tracks extraction semantics for -04), the field_bindings KAT
+  proposal, and the AIMS use-bound discussion (`uses_remaining`).
+- NIST CSRC *Cryptographic Algorithm Transitions* timelines (last updated
+  2026-12-30; supersedes SP 800-131A and IR 8547); W3C VCWG *Quantum-Resistant
+  Cryptosuites v1.0* (published WD: ML-DSA-44; editor's draft: ML-DSA-65);
+  `draft-ietf-jose-pq-composite-sigs-07` (2026-11-23).
 
 ## Naming and license
 

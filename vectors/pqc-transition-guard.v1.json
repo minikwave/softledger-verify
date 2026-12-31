@@ -1,0 +1,323 @@
+{
+  "schema": "softledger-verify.pqc-transition-guard-vector.v1",
+  "source": {
+    "topic": "NIST CSRC Cryptographic Algorithm Transitions timelines, last updated 2026-12-30 (supersedes SP 800-131A transition guidance and NIST IR 8547); draft-ietf-jose-pq-composite-sigs-07 (2026-11-23); W3C VCWG Quantum-Resistant Cryptosuites v1.0 as of 2026-12-31",
+    "note": "Dates are UTC instants. 'After December 31, 2027' means disallowed from 2028-01-01T00:00:00Z."
+  },
+  "vectors": [
+    {
+      "id": "PQ-01",
+      "description": "P-256 signing on 2026-12-31: deprecated now (may be used with risk assessment)",
+      "input": {
+        "algorithm": "P-256",
+        "use": "SIGNING",
+        "evaluatedAt": "2026-12-31T12:00:00Z"
+      },
+      "expect": {
+        "status": "DEPRECATED",
+        "reason": "EC_UNDER_384_DEPRECATED",
+        "family": "EC_UNDER_384"
+      }
+    },
+    {
+      "id": "PQ-02",
+      "description": "Ed25519 signing on the last deprecated day (2027-12-31T23:59:59Z)",
+      "input": {
+        "algorithm": "Ed25519",
+        "use": "SIGNING",
+        "evaluatedAt": "2027-12-31T23:59:59Z"
+      },
+      "expect": {
+        "status": "DEPRECATED",
+        "reason": "EC_UNDER_384_DEPRECATED",
+        "family": "EC_UNDER_384"
+      }
+    },
+    {
+      "id": "PQ-03",
+      "description": "Ed25519 signing on 2028-01-01: disallowed after 2027-12-31",
+      "input": {
+        "algorithm": "Ed25519",
+        "use": "SIGNING",
+        "evaluatedAt": "2028-01-01T00:00:00Z"
+      },
+      "expect": {
+        "status": "DISALLOWED",
+        "reason": "EC_UNDER_384_DISALLOWED_AFTER_2027_12_31",
+        "family": "EC_UNDER_384"
+      }
+    },
+    {
+      "id": "PQ-04",
+      "description": "Ed25519 verifying on 2028-01-01: legacy use only",
+      "input": {
+        "algorithm": "Ed25519",
+        "use": "VERIFYING",
+        "evaluatedAt": "2028-01-01T00:00:00Z"
+      },
+      "expect": {
+        "status": "LEGACY_USE_ONLY",
+        "reason": "LEGACY_VERIFICATION_ONLY_AFTER_2027_12_31",
+        "family": "EC_UNDER_384"
+      }
+    },
+    {
+      "id": "PQ-05",
+      "description": "P-256 new key establishment on 2028-01-01: disallowed",
+      "input": {
+        "algorithm": "P-256",
+        "use": "KEY_ESTABLISHMENT",
+        "evaluatedAt": "2028-01-01T00:00:00Z"
+      },
+      "expect": {
+        "status": "DISALLOWED",
+        "reason": "EC_UNDER_384_DISALLOWED_AFTER_2027_12_31",
+        "family": "EC_UNDER_384"
+      }
+    },
+    {
+      "id": "PQ-06",
+      "description": "Ed25519 signing with use unknown after 2027-12-31 fails closed",
+      "input": {
+        "algorithm": "Ed25519",
+        "evaluatedAt": "2028-06-01T00:00:00Z"
+      },
+      "expect": {
+        "status": "DISALLOWED",
+        "reason": "USE_UNKNOWN_FAIL_CLOSED",
+        "family": "EC_UNDER_384"
+      }
+    },
+    {
+      "id": "PQ-07",
+      "description": "P-384 signing on 2028-12-31: still acceptable until the 2028 boundary",
+      "input": {
+        "algorithm": "P-384",
+        "use": "SIGNING",
+        "evaluatedAt": "2028-12-31T23:59:59Z"
+      },
+      "expect": {
+        "status": "ACCEPTABLE",
+        "reason": "BEFORE_QUANTUM_VULNERABLE_DEPRECATION",
+        "family": "EC_384_OR_LARGER"
+      }
+    },
+    {
+      "id": "PQ-08",
+      "description": "P-384 signing on 2029-01-01: deprecated after 2028-12-31",
+      "input": {
+        "algorithm": "P-384",
+        "use": "SIGNING",
+        "evaluatedAt": "2029-01-01T00:00:00Z"
+      },
+      "expect": {
+        "status": "DEPRECATED",
+        "reason": "QUANTUM_VULNERABLE_DEPRECATED",
+        "family": "EC_384_OR_LARGER"
+      }
+    },
+    {
+      "id": "PQ-09",
+      "description": "RSA-2048 signing on 2033-01-01: disallowed after 2032-12-31",
+      "input": {
+        "algorithm": "RSA-2048",
+        "use": "SIGNING",
+        "evaluatedAt": "2033-01-01T00:00:00Z"
+      },
+      "expect": {
+        "status": "DISALLOWED",
+        "reason": "QUANTUM_VULNERABLE_DISALLOWED_AFTER_2032_12_31",
+        "family": "RSA_OR_DH"
+      }
+    },
+    {
+      "id": "PQ-10",
+      "description": "RSA-2048 verifying on 2033-01-01: legacy use only",
+      "input": {
+        "algorithm": "RSA-2048",
+        "use": "VERIFYING",
+        "evaluatedAt": "2033-01-01T00:00:00Z"
+      },
+      "expect": {
+        "status": "LEGACY_USE_ONLY",
+        "reason": "LEGACY_VERIFICATION_ONLY_AFTER_2032_12_31",
+        "family": "RSA_OR_DH"
+      }
+    },
+    {
+      "id": "PQ-11",
+      "description": "No evaluation instant -> UNKNOWN (fail closed)",
+      "input": {
+        "algorithm": "P-256",
+        "use": "SIGNING"
+      },
+      "expect": {
+        "status": "UNKNOWN",
+        "reason": "EVALUATED_AT_INVALID",
+        "family": "EC_UNDER_384"
+      }
+    },
+    {
+      "id": "PQ-12",
+      "description": "Unknown label -> UNKNOWN",
+      "input": {
+        "algorithm": "BLS12-381",
+        "use": "SIGNING",
+        "evaluatedAt": "2026-12-31T00:00:00Z"
+      },
+      "expect": {
+        "status": "UNKNOWN",
+        "reason": "ALGORITHM_UNKNOWN",
+        "family": "UNKNOWN"
+      }
+    },
+    {
+      "id": "PQ-13",
+      "description": "ML-DSA-44 is post-quantum; published W3C cryptosuites working draft",
+      "input": {
+        "algorithm": "ML-DSA-44",
+        "use": "SIGNING",
+        "evaluatedAt": "2026-12-31T00:00:00Z"
+      },
+      "expect": {
+        "status": "POST_QUANTUM",
+        "reason": "FIPS_204_ML_DSA",
+        "family": "POST_QUANTUM_ML_DSA",
+        "pin": {
+          "parameterSet": "ML_DSA_44",
+          "cryptosuiteScope": "PUBLISHED_WD"
+        }
+      }
+    },
+    {
+      "id": "PQ-14",
+      "description": "ML-DSA-65 is post-quantum; editor's draft only in the VCWG cryptosuites deliverable",
+      "input": {
+        "algorithm": "ML-DSA-65",
+        "use": "SIGNING",
+        "evaluatedAt": "2026-12-31T00:00:00Z"
+      },
+      "expect": {
+        "status": "POST_QUANTUM",
+        "reason": "FIPS_204_ML_DSA",
+        "family": "POST_QUANTUM_ML_DSA",
+        "pin": {
+          "parameterSet": "ML_DSA_65",
+          "cryptosuiteScope": "EDITORS_DRAFT_ONLY"
+        }
+      }
+    },
+    {
+      "id": "PQ-15",
+      "description": "ML-KEM-768 is post-quantum",
+      "input": {
+        "algorithm": "ML-KEM-768",
+        "use": "KEY_ESTABLISHMENT",
+        "evaluatedAt": "2026-12-31T00:00:00Z"
+      },
+      "expect": {
+        "status": "POST_QUANTUM",
+        "reason": "POST_QUANTUM_STANDARD",
+        "family": "POST_QUANTUM_OTHER"
+      }
+    },
+    {
+      "id": "PQ-16",
+      "description": "A JOSE composite label is classified with classifyCompositeAlgorithm, not as a bare curve",
+      "input": {
+        "algorithm": "ML-DSA-65-ES256",
+        "use": "SIGNING",
+        "evaluatedAt": "2026-12-31T00:00:00Z"
+      },
+      "expect": {
+        "status": "UNKNOWN",
+        "reason": "CLASSIFY_COMPOSITE_ALGORITHM",
+        "family": "COMPOSITE"
+      }
+    }
+  ],
+  "composite": [
+    {
+      "id": "CMP-01",
+      "algorithm": "ML-DSA-44-ES256",
+      "expect": "REGISTERED"
+    },
+    {
+      "id": "CMP-02",
+      "algorithm": "ML-DSA-44-Ed25519",
+      "expect": "REGISTERED"
+    },
+    {
+      "id": "CMP-03",
+      "algorithm": "ML-DSA-65-ES256",
+      "expect": "REGISTERED"
+    },
+    {
+      "id": "CMP-04",
+      "algorithm": "ML-DSA-65-ES384",
+      "expect": "REGISTERED"
+    },
+    {
+      "id": "CMP-05",
+      "algorithm": "ML-DSA-87-ES384",
+      "expect": "REGISTERED"
+    },
+    {
+      "id": "CMP-06",
+      "algorithm": "ML-DSA-65-Ed25519",
+      "expect": "REMOVED_IN_DRAFT_07"
+    },
+    {
+      "id": "CMP-07",
+      "algorithm": "ML-DSA-87-Ed448",
+      "expect": "REMOVED_IN_DRAFT_07"
+    },
+    {
+      "id": "CMP-08",
+      "algorithm": "Ed25519",
+      "expect": "NOT_COMPOSITE"
+    }
+  ],
+  "visibility": [
+    {
+      "id": "VIS-01",
+      "hops": [
+        {
+          "algorithm": "ML-DSA-44-ES256"
+        },
+        {
+          "algorithm": "ML-DSA-65-ES256"
+        }
+      ],
+      "expect": {
+        "visible": true,
+        "missingHops": []
+      }
+    },
+    {
+      "id": "VIS-02",
+      "hops": [
+        {
+          "algorithm": "ML-DSA-44-ES256"
+        },
+        {
+          "algorithm": ""
+        }
+      ],
+      "expect": {
+        "visible": false,
+        "missingHops": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "VIS-03",
+      "hops": [],
+      "expect": {
+        "visible": false,
+        "missingHops": []
+      }
+    }
+  ]
+}

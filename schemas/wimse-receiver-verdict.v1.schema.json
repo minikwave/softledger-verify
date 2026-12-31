@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://softledger-verify.local/schemas/wimse-receiver-verdict.v1.schema.json",
+  "title": "WIMSE receiver verdict v1",
+  "description": "Output of evaluateReceiverVerdict. Four states: ALLOW (all prerequisites proven and satisfied, one effect), REFUSE (a proven mismatch), STALE (evidence proven past its validity instant), NOT_EVALUABLE (a prerequisite is missing or unknown; no effect, ask a person). Precedence REFUSE > STALE > NOT_EVALUABLE > ALLOW. NOT_EVALUABLE and STALE are first-class audit outcomes beside ALLOW and REFUSE.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "verdict",
+    "reason",
+    "reasons",
+    "auditOutcome",
+    "effect",
+    "effectCount",
+    "actionable",
+    "askPerson",
+    "authorizationEvaluable",
+    "provenance",
+    "chainComplete",
+    "algorithmsVisible",
+    "hopAlgorithms",
+    "signature",
+    "identity",
+    "scope",
+    "policy",
+    "freshness"
+  ],
+  "properties": {
+    "schema": { "const": "softledger-verify.wimse-receiver-verdict.v1" },
+    "verdict": { "enum": ["ALLOW", "REFUSE", "STALE", "NOT_EVALUABLE"] },
+    "reason": { "type": "string", "minLength": 1 },
+    "reasons": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "auditOutcome": { "enum": ["ALLOW", "REFUSE", "STALE", "NOT_EVALUABLE"] },
+    "effect": { "enum": ["ONE", "NONE"] },
+    "effectCount": { "enum": [0, 1] },
+    "actionable": { "type": "boolean" },
+    "askPerson": { "type": "boolean" },
+    "authorizationEvaluable": { "type": "boolean" },
+    "provenance": { "enum": ["VERIFIED", "UNCONFIRMED", "ABSENT"] },
+    "chainComplete": { "type": "boolean" },
+    "algorithmsVisible": { "type": "boolean" },
+    "hopAlgorithms": {
+      "type": "array",
+      "items": { "type": ["string", "null"] }
+    },
+    "signature": { "enum": ["VALID", "INVALID", "UNKNOWN"] },
+    "identity": { "enum": ["MATCH", "MISMATCH", "UNKNOWN"] },
+    "scope": { "enum": ["SATISFIED", "VIOLATED", "UNKNOWN"] },
+    "policy": { "enum": ["PERMITTED", "DENIED", "UNKNOWN"] },
+    "freshness": { "enum": ["FRESH", "STALE", "UNKNOWN"] }
+  }
+}
