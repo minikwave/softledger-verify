@@ -13,3 +13,4 @@ export * from "./bounded-wait.js";
 export * from "./wimse-receiver-verdict.js";
 export * from "./wimse-field-bindings.js";
 export * from "./pqc-transition-guard.js";
+export * from "./handoff-profile.js";

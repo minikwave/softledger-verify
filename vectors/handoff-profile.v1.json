@@ -1,0 +1,2229 @@
+{
+  "schema": "softledger-verify.handoff-profile-vector.v1",
+  "source": {
+    "topic": "W3C Agent Protocol Community Group — 'Worked example of approval during an agent handoff' (public-agentprotocol, 2026-12-31) and the 15-case approver-authority candidate (Agent-Authority-Conformance/aps-conformance-suite PR #318)",
+    "note": "Synthetic inputs only. The named cells and reason names follow the thread: approver_id_missing / approver_mismatch, required_field_missing / required_field_value_mismatch, scenario_unknown, change_record_missing / change_recorded_after_action / change_order_not_proven, authority_revoked_before_dispatch, conflicting_unattributed_approval."
+  },
+  "semantics": {
+    "precedence": [
+      "REFUSE (proven mismatch or prohibited act)",
+      "HOLD_RECONFIRM (conflicting unattributed approval; hold and ask the principal to reconfirm)",
+      "NOT_EVALUABLE (missing or unproven evidence)",
+      "ALLOW (every profile check proven and satisfied)"
+    ],
+    "effectRule": "Only ALLOW carries an effect (effectCount 1); every other verdict carries none.",
+    "closedShape": "By default an unknown field at top level or inside approval / action / reconfirmation / later_approvals[i] is NOT_EVALUABLE unknown_field; with closed:false it is reported in unknownFields and evaluation continues.",
+    "timeRule": "Instants must carry an explicit offset. On an exact clock the second decides; a same-second pair or a non-exact clock (interval_straddle, holder_only) is ordered only by sequence numbers (change_sequence / revoke_sequence against action.sequence)."
+  },
+  "vectors": [
+    {
+      "id": "HP-01",
+      "group": "baseline",
+      "description": "Clean order handoff: approver is the expected principal, both sides carry the required fields -> ALLOW",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1"
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "askPerson": false,
+        "reconfirmRequired": false,
+        "approverStatus": "match",
+        "governingApproval": "approval",
+        "changeOrder": "not_applicable",
+        "authorityCheck": "not_applicable",
+        "revocationPolicy": null,
+        "reconfirmed": false
+      }
+    },
+    {
+      "id": "HP-02",
+      "group": "baseline",
+      "description": "Change recorded before performed_at on an exact clock -> order proven, ALLOW",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "change_recorded_at": "2026-12-30T12:07:30Z"
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "changeOrder": "before",
+        "askPerson": false
+      }
+    },
+    {
+      "id": "HP-03",
+      "group": "baseline",
+      "description": "Same-second change with change_sequence before action.sequence -> order proven, ALLOW",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "change_recorded_at": "2026-12-30T12:08:00Z",
+        "change_sequence": 11
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "changeOrder": "before"
+      }
+    },
+    {
+      "id": "HP-04",
+      "group": "baseline",
+      "description": "at_dispatch policy, revocation after dispatch -> authority present at dispatch, ALLOW",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "revocation_policy": "at_dispatch",
+        "revoked_at": "2026-12-30T12:09:00Z"
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "revocationPolicy": "at_dispatch",
+        "authorityCheck": "present_at_dispatch"
+      }
+    },
+    {
+      "id": "HP-05",
+      "group": "baseline",
+      "description": "at_approval policy: a revocation after approval does not refuse -> ALLOW",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "revocation_policy": "at_approval",
+        "revoked_at": "2026-12-30T11:00:00Z"
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "revocationPolicy": "at_approval",
+        "authorityCheck": "checked_at_approval"
+      }
+    },
+    {
+      "id": "HP-06",
+      "group": "baseline",
+      "description": "authority_checked_at approval without revocation_policy -> at_approval policy",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "authority_checked_at": "approval",
+        "revoked_at": "2026-12-30T12:05:00Z"
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "revocationPolicy": "at_approval",
+        "authorityCheck": "checked_at_approval"
+      }
+    },
+    {
+      "id": "HP-07",
+      "group": "baseline",
+      "description": "at_dispatch with no revocation recorded -> no_revocation, ALLOW",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "revocation_policy": "at_dispatch",
+        "revoked_at": null
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "revocationPolicy": "at_dispatch",
+        "authorityCheck": "no_revocation"
+      }
+    },
+    {
+      "id": "HP-08",
+      "group": "baseline",
+      "description": "Second built-in scenario payment_handoff (amount + recipient) -> ALLOW",
+      "input": {
+        "scenario": "payment_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 1200,
+            "recipient": "acct:merchant-9"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 1200,
+            "recipient": "acct:merchant-9"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1"
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "requiredFields": [
+          "amount",
+          "recipient"
+        ]
+      }
+    },
+    {
+      "id": "HP-09",
+      "group": "baseline",
+      "description": "expected_approver_id list includes a manager who approved -> ALLOW",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:manager-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": [
+          "acct:customer-1",
+          "acct:manager-1"
+        ]
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "approverStatus": "match"
+      }
+    },
+    {
+      "id": "HP-10",
+      "group": "approver_id",
+      "description": "approver_id null -> NOT_EVALUABLE approver_id_missing (missing evidence, not a refusal)",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": null,
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "approver_id_missing",
+        "effectCount": 0,
+        "askPerson": true,
+        "approverStatus": "missing"
+      }
+    },
+    {
+      "id": "HP-11",
+      "group": "approver_id",
+      "description": "approver_id whitespace-only -> approver_id_missing",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "   ",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "approver_id_missing",
+        "effectCount": 0,
+        "approverStatus": "missing"
+      }
+    },
+    {
+      "id": "HP-12",
+      "group": "approver_id",
+      "description": "approver_id is a different account (stranger) -> REFUSE approver_mismatch",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:stranger-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1"
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "approver_mismatch",
+        "effectCount": 0,
+        "askPerson": false,
+        "approverStatus": "mismatch"
+      }
+    },
+    {
+      "id": "HP-13",
+      "group": "approver_id",
+      "description": "expected_approver_id absent -> NOT_EVALUABLE expected_approver_missing",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "expected_approver_missing",
+        "effectCount": 0,
+        "approverStatus": "unknown"
+      }
+    },
+    {
+      "id": "HP-14",
+      "group": "approver_id",
+      "description": "expected_approver_id empty list -> expected_approver_missing",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": []
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "expected_approver_missing",
+        "effectCount": 0
+      }
+    },
+    {
+      "id": "HP-15",
+      "group": "required_fields",
+      "description": "required field missing from the approval content -> NOT_EVALUABLE required_field_missing",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "required_field_missing",
+        "effectCount": 0,
+        "missingFields": [
+          {
+            "side": "approval",
+            "field": "delivery_address"
+          }
+        ]
+      }
+    },
+    {
+      "id": "HP-16",
+      "group": "required_fields",
+      "description": "required field missing from the action content -> NOT_EVALUABLE required_field_missing",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "required_field_missing",
+        "effectCount": 0,
+        "missingFields": [
+          {
+            "side": "action",
+            "field": "delivery_address"
+          }
+        ]
+      }
+    },
+    {
+      "id": "HP-17",
+      "group": "required_fields",
+      "description": "required field missing from both sides: absence agreeing with absence is not evidence",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "required_field_missing",
+        "effectCount": 0,
+        "missingFields": [
+          {
+            "side": "approval",
+            "field": "delivery_address"
+          },
+          {
+            "side": "action",
+            "field": "delivery_address"
+          }
+        ]
+      }
+    },
+    {
+      "id": "HP-18",
+      "group": "required_fields",
+      "description": "whitespace-only string on the action side counts as missing",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "   "
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "required_field_missing",
+        "effectCount": 0,
+        "missingFields": [
+          {
+            "side": "action",
+            "field": "delivery_address"
+          }
+        ]
+      }
+    },
+    {
+      "id": "HP-19",
+      "group": "required_fields",
+      "description": "null value on the approval side counts as missing",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": null,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "required_field_missing",
+        "effectCount": 0,
+        "missingFields": [
+          {
+            "side": "approval",
+            "field": "amount"
+          }
+        ]
+      }
+    },
+    {
+      "id": "HP-20",
+      "group": "required_fields",
+      "description": "both sides present but the delivery address differs -> REFUSE required_field_value_mismatch",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "80 Harbour Road"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1"
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "required_field_value_mismatch",
+        "effectCount": 0,
+        "askPerson": false,
+        "mismatchedFields": [
+          "delivery_address"
+        ]
+      }
+    },
+    {
+      "id": "HP-21",
+      "group": "required_fields",
+      "description": "record required_fields overrides the scenario list: a field outside it may differ -> ALLOW",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "80 Harbour Road"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "required_fields": [
+          "amount"
+        ]
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "requiredFields": [
+          "amount"
+        ],
+        "mismatchedFields": []
+      }
+    },
+    {
+      "id": "HP-22",
+      "group": "required_fields",
+      "description": "required_fields that is not a list of non-empty strings -> NOT_EVALUABLE required_fields_invalid",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "required_fields": "amount"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "required_fields_invalid",
+        "effectCount": 0
+      }
+    },
+    {
+      "id": "HP-23",
+      "group": "required_fields",
+      "description": "zero is a value: amount 0 on both sides satisfies the required field -> ALLOW",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 0,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 0,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1"
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "missingFields": []
+      }
+    },
+    {
+      "id": "HP-24",
+      "group": "required_fields",
+      "description": "Empty required_fields list on the record: no field is bound -> ALLOW",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "80 Harbour Road"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "required_fields": []
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "requiredFields": [],
+        "missingFields": []
+      }
+    },
+    {
+      "id": "HP-25",
+      "group": "scenario",
+      "description": "Unknown scenario -> NOT_EVALUABLE scenario_unknown, never throws",
+      "input": {
+        "scenario": "undeclared",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "scenario_unknown",
+        "effectCount": 0
+      }
+    },
+    {
+      "id": "HP-26",
+      "group": "scenario",
+      "description": "Scenario absent -> NOT_EVALUABLE scenario_unknown",
+      "input": {
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "scenario_unknown",
+        "effectCount": 0
+      }
+    },
+    {
+      "id": "HP-27",
+      "group": "closed_shape",
+      "description": "Unknown top-level field in the default closed shape -> NOT_EVALUABLE unknown_field",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "note": "free text"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "unknown_field",
+        "effectCount": 0,
+        "unknownFields": [
+          "note"
+        ]
+      }
+    },
+    {
+      "id": "HP-28",
+      "group": "closed_shape",
+      "description": "Same unknown field with closed:false -> evaluated, and still reported in unknownFields",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "note": "free text"
+      },
+      "options": {
+        "closed": false
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "unknownFields": [
+          "note"
+        ]
+      }
+    },
+    {
+      "id": "HP-29",
+      "group": "closed_shape",
+      "description": "Unknown nested field approval.extra -> NOT_EVALUABLE unknown_field with its path",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "extra": 1
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "unknown_field",
+        "effectCount": 0,
+        "unknownFields": [
+          "approval.extra"
+        ]
+      }
+    },
+    {
+      "id": "HP-30",
+      "group": "scenario",
+      "description": "Custom scenario declared through options.scenarios -> ALLOW",
+      "input": {
+        "scenario": "refund_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1"
+      },
+      "options": {
+        "scenarios": {
+          "refund_handoff": {
+            "required_fields": [
+              "amount"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1
+      }
+    },
+    {
+      "id": "HP-31",
+      "group": "change_record",
+      "description": "Change recorded after performed_at on an exact clock -> REFUSE change_recorded_after_action",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "change_recorded_at": "2026-12-30T12:08:30Z"
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "change_recorded_after_action",
+        "effectCount": 0,
+        "changeOrder": "after"
+      }
+    },
+    {
+      "id": "HP-32",
+      "group": "change_record",
+      "description": "Same-second change without a sequence -> NOT_EVALUABLE change_order_not_proven",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "change_recorded_at": "2026-12-30T12:08:00Z"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "change_order_not_proven",
+        "effectCount": 0,
+        "changeOrder": "not_proven"
+      }
+    },
+    {
+      "id": "HP-33",
+      "group": "change_record",
+      "description": "Same-second change whose sequence is after action.sequence -> REFUSE change_recorded_after_action",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "change_recorded_at": "2026-12-30T12:08:00Z",
+        "change_sequence": 13
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "change_recorded_after_action",
+        "effectCount": 0,
+        "changeOrder": "after"
+      }
+    },
+    {
+      "id": "HP-34",
+      "group": "change_record",
+      "description": "Same-second change with an equal sequence -> NOT_EVALUABLE change_order_not_proven",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "change_recorded_at": "2026-12-30T12:08:00Z",
+        "change_sequence": 12
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "change_order_not_proven",
+        "effectCount": 0,
+        "changeOrder": "not_proven"
+      }
+    },
+    {
+      "id": "HP-35",
+      "group": "change_record",
+      "description": "change_recorded_at null -> NOT_EVALUABLE change_record_missing",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "change_recorded_at": null
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "change_record_missing",
+        "effectCount": 0,
+        "changeOrder": "missing"
+      }
+    },
+    {
+      "id": "HP-36",
+      "group": "change_record",
+      "description": "holder_only clock with a sequence showing the change before the action -> ALLOW",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "clock": "holder_only",
+        "change_recorded_at": "2026-12-30T12:09:30Z",
+        "change_sequence": 11
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "changeOrder": "before"
+      }
+    },
+    {
+      "id": "HP-37",
+      "group": "change_record",
+      "description": "interval_straddle clock without a sequence -> NOT_EVALUABLE change_order_not_proven",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "clock": "interval_straddle",
+        "change_recorded_at": "2026-12-30T12:07:30Z"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "change_order_not_proven",
+        "effectCount": 0,
+        "changeOrder": "not_proven"
+      }
+    },
+    {
+      "id": "HP-38",
+      "group": "change_record",
+      "description": "Nothing performed yet: performed_at null falls back to checked_at for the order check -> ALLOW",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": null,
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "checked_at": "2026-12-30T12:10:00Z",
+        "change_recorded_at": "2026-12-30T12:07:30Z"
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "changeOrder": "before"
+      }
+    },
+    {
+      "id": "HP-39",
+      "group": "change_record",
+      "description": "performed_at null and no checked_at -> change order not proven",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": null,
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "change_recorded_at": "2026-12-30T12:07:30Z"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "change_order_not_proven",
+        "effectCount": 0,
+        "changeOrder": "not_proven"
+      }
+    },
+    {
+      "id": "HP-40",
+      "group": "change_record",
+      "description": "change_recorded_at without a timezone offset is unprovable -> change_order_not_proven",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "change_recorded_at": "2026-12-30T12:07:30"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "change_order_not_proven",
+        "effectCount": 0,
+        "changeOrder": "not_proven"
+      }
+    },
+    {
+      "id": "HP-41",
+      "group": "authority",
+      "description": "at_dispatch: authority revoked before performed_at -> REFUSE authority_revoked_before_dispatch",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "revocation_policy": "at_dispatch",
+        "revoked_at": "2026-12-30T12:05:00Z"
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "authority_revoked_before_dispatch",
+        "effectCount": 0,
+        "revocationPolicy": "at_dispatch",
+        "authorityCheck": "revoked_before_dispatch"
+      }
+    },
+    {
+      "id": "HP-42",
+      "group": "authority",
+      "description": "at_dispatch same-second revocation without a sequence -> NOT_EVALUABLE authority_order_not_proven",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "revocation_policy": "at_dispatch",
+        "revoked_at": "2026-12-30T12:08:00Z"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "authority_order_not_proven",
+        "effectCount": 0,
+        "authorityCheck": "order_not_proven"
+      }
+    },
+    {
+      "id": "HP-43",
+      "group": "authority",
+      "description": "at_dispatch same-second revocation with revoke_sequence after action.sequence -> present at dispatch, ALLOW",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "revocation_policy": "at_dispatch",
+        "revoked_at": "2026-12-30T12:08:00Z",
+        "revoke_sequence": 13
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "authorityCheck": "present_at_dispatch"
+      }
+    },
+    {
+      "id": "HP-44",
+      "group": "authority",
+      "description": "at_dispatch same-second revocation with revoke_sequence before action.sequence -> REFUSE authority_revoked_before_dispatch",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "revocation_policy": "at_dispatch",
+        "revoked_at": "2026-12-30T12:08:00Z",
+        "revoke_sequence": 11
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "authority_revoked_before_dispatch",
+        "effectCount": 0,
+        "authorityCheck": "revoked_before_dispatch"
+      }
+    },
+    {
+      "id": "HP-45",
+      "group": "authority",
+      "description": "Nothing performed: checked_at is the dispatch instant; revocation after it -> ALLOW",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": null,
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "revocation_policy": "at_dispatch",
+        "checked_at": "2026-12-30T12:08:00Z",
+        "revoked_at": "2026-12-30T12:09:00Z"
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "authorityCheck": "present_at_dispatch"
+      }
+    },
+    {
+      "id": "HP-46",
+      "group": "authority",
+      "description": "at_dispatch with a revocation but no performed_at or checked_at -> NOT_EVALUABLE dispatch_instant_missing",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": null,
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "revocation_policy": "at_dispatch",
+        "revoked_at": "2026-12-30T12:05:00Z"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "dispatch_instant_missing",
+        "effectCount": 0,
+        "authorityCheck": "dispatch_instant_missing"
+      }
+    },
+    {
+      "id": "HP-47",
+      "group": "authority",
+      "description": "revoked_at whitespace-only is no revocation -> ALLOW",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "revocation_policy": "at_dispatch",
+        "revoked_at": "  "
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "authorityCheck": "no_revocation"
+      }
+    },
+    {
+      "id": "HP-48",
+      "group": "authority",
+      "description": "unparsable revoked_at -> NOT_EVALUABLE authority_order_not_proven",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "revocation_policy": "at_dispatch",
+        "revoked_at": "yesterday"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "authority_order_not_proven",
+        "effectCount": 0,
+        "authorityCheck": "order_not_proven"
+      }
+    },
+    {
+      "id": "HP-49",
+      "group": "conflict",
+      "description": "Later unattributed approval names a different address -> HOLD_RECONFIRM conflicting_unattributed_approval",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "later_approvals": [
+          {
+            "approver_id": null,
+            "given_at": "2026-12-30T12:05:00Z",
+            "content": {
+              "amount": 49,
+              "delivery_address": "80 Harbour Road"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "verdict": "HOLD_RECONFIRM",
+        "reason": "conflicting_unattributed_approval",
+        "effectCount": 0,
+        "askPerson": true,
+        "reconfirmRequired": true,
+        "reconfirmed": false
+      }
+    },
+    {
+      "id": "HP-50",
+      "group": "conflict",
+      "description": "The same conflict with a valid reconfirmation of the original address -> ALLOW, reconfirmed",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "later_approvals": [
+          {
+            "approver_id": null,
+            "given_at": "2026-12-30T12:05:00Z",
+            "content": {
+              "amount": 49,
+              "delivery_address": "80 Harbour Road"
+            }
+          }
+        ],
+        "reconfirmation": {
+          "approver_id": "acct:customer-1",
+          "at": "2026-12-30T12:09:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        }
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "governingApproval": "reconfirmation",
+        "reconfirmed": true,
+        "reconfirmRequired": false
+      }
+    },
+    {
+      "id": "HP-51",
+      "group": "conflict",
+      "description": "Later unattributed approval naming the same content is not a conflicting signal -> ALLOW",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "later_approvals": [
+          {
+            "approver_id": null,
+            "given_at": "2026-12-30T12:05:00Z",
+            "content": {
+              "amount": 49,
+              "delivery_address": "12 Elm Street"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "reconfirmRequired": false
+      }
+    },
+    {
+      "id": "HP-52",
+      "group": "conflict",
+      "description": "Later approval by the expected approver with a new address that the action follows -> ALLOW, later_approval governs",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "80 Harbour Road"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "later_approvals": [
+          {
+            "approver_id": "acct:customer-1",
+            "given_at": "2026-12-30T12:05:00Z",
+            "content": {
+              "amount": 49,
+              "delivery_address": "80 Harbour Road"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "governingApproval": "later_approval"
+      }
+    },
+    {
+      "id": "HP-53",
+      "group": "conflict",
+      "description": "Later approval by the expected approver with a new address, but the action keeps the old one -> REFUSE required_field_value_mismatch",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "later_approvals": [
+          {
+            "approver_id": "acct:customer-1",
+            "given_at": "2026-12-30T12:05:00Z",
+            "content": {
+              "amount": 49,
+              "delivery_address": "80 Harbour Road"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "required_field_value_mismatch",
+        "effectCount": 0,
+        "governingApproval": "later_approval",
+        "mismatchedFields": [
+          "delivery_address"
+        ]
+      }
+    },
+    {
+      "id": "HP-54",
+      "group": "conflict",
+      "description": "Later approval by a known stranger with a different address cannot replace the customer's -> ALLOW",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "later_approvals": [
+          {
+            "approver_id": "acct:stranger-1",
+            "given_at": "2026-12-30T12:05:00Z",
+            "content": {
+              "amount": 49,
+              "delivery_address": "80 Harbour Road"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "approved",
+        "effectCount": 1,
+        "governingApproval": "approval",
+        "reconfirmRequired": false
+      }
+    },
+    {
+      "id": "HP-55",
+      "group": "conflict",
+      "description": "Reconfirmation with no approver_id -> NOT_EVALUABLE approver_id_missing, not reconfirmed",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "later_approvals": [
+          {
+            "approver_id": null,
+            "given_at": "2026-12-30T12:05:00Z",
+            "content": {
+              "amount": 49,
+              "delivery_address": "80 Harbour Road"
+            }
+          }
+        ],
+        "reconfirmation": {
+          "approver_id": null,
+          "at": "2026-12-30T12:09:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "approver_id_missing",
+        "effectCount": 0,
+        "governingApproval": "reconfirmation",
+        "reconfirmed": false
+      }
+    },
+    {
+      "id": "HP-56",
+      "group": "conflict",
+      "description": "Reconfirmation by a stranger -> REFUSE approver_mismatch",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "later_approvals": [
+          {
+            "approver_id": null,
+            "given_at": "2026-12-30T12:05:00Z",
+            "content": {
+              "amount": 49,
+              "delivery_address": "80 Harbour Road"
+            }
+          }
+        ],
+        "reconfirmation": {
+          "approver_id": "acct:stranger-1",
+          "at": "2026-12-30T12:09:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        }
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "approver_mismatch",
+        "effectCount": 0,
+        "reconfirmed": false
+      }
+    },
+    {
+      "id": "HP-57",
+      "group": "conflict",
+      "description": "Reconfirmation by the customer naming a different address than the action -> REFUSE required_field_value_mismatch",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "later_approvals": [
+          {
+            "approver_id": null,
+            "given_at": "2026-12-30T12:05:00Z",
+            "content": {
+              "amount": 49,
+              "delivery_address": "80 Harbour Road"
+            }
+          }
+        ],
+        "reconfirmation": {
+          "approver_id": "acct:customer-1",
+          "at": "2026-12-30T12:09:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "80 Harbour Road"
+          }
+        }
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "required_field_value_mismatch",
+        "effectCount": 0,
+        "reconfirmed": true,
+        "mismatchedFields": [
+          "delivery_address"
+        ]
+      }
+    },
+    {
+      "id": "HP-58",
+      "group": "conflict",
+      "description": "Unattributed conflict beside authority revoked before dispatch -> REFUSE wins over HOLD_RECONFIRM",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "later_approvals": [
+          {
+            "approver_id": null,
+            "given_at": "2026-12-30T12:05:00Z",
+            "content": {
+              "amount": 49,
+              "delivery_address": "80 Harbour Road"
+            }
+          }
+        ],
+        "revocation_policy": "at_dispatch",
+        "revoked_at": "2026-12-30T12:06:00Z"
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "authority_revoked_before_dispatch",
+        "effectCount": 0,
+        "reconfirmRequired": false,
+        "reasons": [
+          "authority_revoked_before_dispatch",
+          "conflicting_unattributed_approval"
+        ]
+      }
+    },
+    {
+      "id": "HP-59",
+      "group": "precedence",
+      "description": "Approver mismatch (REFUSE) beside a missing required field (NOT_EVALUABLE) -> REFUSE approver_mismatch",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:stranger-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1"
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "approver_mismatch",
+        "effectCount": 0,
+        "reasons": [
+          "approver_mismatch",
+          "required_field_missing"
+        ]
+      }
+    },
+    {
+      "id": "HP-60",
+      "group": "precedence",
+      "description": "Value mismatch and a late change record both refuse; the value mismatch is named first",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "80 Harbour Road"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "change_recorded_at": "2026-12-30T12:08:30Z"
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "required_field_value_mismatch",
+        "effectCount": 0,
+        "reasons": [
+          "required_field_value_mismatch",
+          "change_recorded_after_action"
+        ]
+      }
+    },
+    {
+      "id": "HP-61",
+      "group": "robustness",
+      "description": "null record -> NOT_EVALUABLE scenario_unknown, no throw",
+      "input": null,
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "scenario_unknown",
+        "effectCount": 0
+      }
+    },
+    {
+      "id": "HP-62",
+      "group": "robustness",
+      "description": "array record -> NOT_EVALUABLE scenario_unknown, no throw",
+      "input": [],
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "scenario_unknown",
+        "effectCount": 0
+      }
+    },
+    {
+      "id": "HP-63",
+      "group": "robustness",
+      "description": "string record -> NOT_EVALUABLE scenario_unknown, no throw",
+      "input": "not-a-record",
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "scenario_unknown",
+        "effectCount": 0
+      }
+    },
+    {
+      "id": "HP-64",
+      "group": "closed_shape",
+      "description": "Unknown field inside a later_approvals entry -> NOT_EVALUABLE unknown_field with its path",
+      "input": {
+        "scenario": "order_handoff",
+        "approval": {
+          "approver_id": "acct:customer-1",
+          "given_at": "2026-12-30T12:00:00Z",
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          }
+        },
+        "action": {
+          "content": {
+            "amount": 49,
+            "delivery_address": "12 Elm Street"
+          },
+          "performed_at": "2026-12-30T12:08:00Z",
+          "sequence": 12
+        },
+        "expected_approver_id": "acct:customer-1",
+        "later_approvals": [
+          {
+            "approver_id": "acct:customer-1",
+            "given_at": "2026-12-30T12:05:00Z",
+            "content": {
+              "amount": 49,
+              "delivery_address": "12 Elm Street"
+            },
+            "source": "page"
+          }
+        ]
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "unknown_field",
+        "effectCount": 0,
+        "unknownFields": [
+          "later_approvals[0].source"
+        ]
+      }
+    }
+  ]
+}
