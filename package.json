@@ -1,7 +1,7 @@
 {
   "name": "@softledgers/verify",
-  "version": "0.2.1",
-  "description": "Dependency-free verification primitives for agent payments: x402 settlement reference and payTo readiness, MPP expected-recipient binding, WIMSE attempt receipts, W3C NOT_EVALUABLE authority-order verdicts, nti.revocation.promptness/1, CFRG ML-DSA context vectors, the SoftLedger finality profile, block snapshots with an end-of-block N+1 anchor guard, the settlement asset officiality guard, the cross-chain receipt and a deadline-bounded permit pool.",
+  "version": "0.3.0",
+  "description": "Dependency-free verification primitives for agent payments: x402 settlement reference and payTo readiness, MPP expected-recipient binding, WIMSE attempt receipts, the WIMSE receiver verdict (ALLOW / REFUSE / STALE / NOT_EVALUABLE), WIMSE field_bindings extraction, W3C NOT_EVALUABLE authority-order verdicts, nti.revocation.promptness/1, CFRG ML-DSA context vectors, the NIST PQC transition guard, the SoftLedger finality profile, block snapshots with an end-of-block N+1 anchor guard, the settlement asset officiality guard, the cross-chain receipt and a deadline-bounded permit pool.",
   "type": "module",
   "license": "Apache-2.0",
   "engines": {
@@ -22,6 +22,9 @@
     "./mpp-binding": "./src/mpp-binding.js",
     "./nti-revocation-promptness": "./src/nti-revocation-promptness.js",
     "./bounded-wait": "./src/bounded-wait.js",
+    "./wimse-receiver-verdict": "./src/wimse-receiver-verdict.js",
+    "./wimse-field-bindings": "./src/wimse-field-bindings.js",
+    "./pqc-transition-guard": "./src/pqc-transition-guard.js",
     "./vectors/*": "./vectors/*",
     "./package.json": "./package.json"
   },
@@ -48,6 +51,9 @@
     "conformance",
     "mpp",
     "agent-payments-verification",
-    "promptness"
+    "promptness",
+    "receiver-verdict",
+    "field-bindings",
+    "pqc"
   ]
 }
