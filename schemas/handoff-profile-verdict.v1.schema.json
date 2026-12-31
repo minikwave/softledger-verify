@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://softledger-verify.local/schemas/handoff-profile-verdict.v1.schema.json",
   "title": "Handoff profile verdict v1",
-  "description": "Output of evaluateHandoffProfile (softledger-verify v0.4.0-draft, additive). Four states: ALLOW (every profile check proven and satisfied, one effect), REFUSE (a proven mismatch or prohibited act), HOLD_RECONFIRM (a later unattributed approval conflicts with the approved content; hold dispatch and ask the principal to reconfirm), NOT_EVALUABLE (missing or unproven evidence, an unknown scenario or an unknown field). Precedence REFUSE > HOLD_RECONFIRM > NOT_EVALUABLE > ALLOW. Only ALLOW carries an effect.",
+  "description": "Output of evaluateHandoffProfile (softledger-verify v0.4.0, receiver-pinned requirements). Four states: ALLOW (every profile check proven and satisfied, one effect), REFUSE (a proven mismatch or prohibited act), HOLD_RECONFIRM (a later unattributed approval conflicts with the approved content; hold dispatch and ask the principal to reconfirm), NOT_EVALUABLE (missing or unproven evidence, an unknown scenario, an unknown field, a required_fields list that narrows the receiver-pinned table, a clock basis that is not proven exact, or a self-issued revocation policy when the receiver refuses one). Precedence REFUSE > HOLD_RECONFIRM > NOT_EVALUABLE > ALLOW. Only ALLOW carries an effect. requirementTableSource and requirementTableDigest pin which requirement table decided.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -18,13 +18,17 @@
     "scenario",
     "closed",
     "unknownFields",
+    "requirementTableSource",
+    "requirementTableDigest",
     "requiredFields",
+    "narrowedFields",
     "approverStatus",
     "governingApproval",
     "missingFields",
     "mismatchedFields",
     "changeOrder",
     "revocationPolicy",
+    "revocationPolicySource",
     "authorityCheck",
     "reconfirmed"
   ],
@@ -40,6 +44,7 @@
         "required_field_missing",
         "required_field_value_mismatch",
         "required_fields_invalid",
+        "required_fields_narrowed",
         "scenario_unknown",
         "change_record_missing",
         "change_recorded_after_action",
@@ -47,6 +52,8 @@
         "authority_revoked_before_dispatch",
         "authority_order_not_proven",
         "dispatch_instant_missing",
+        "revocation_policy_self_issued",
+        "clock_basis_not_proven",
         "conflicting_unattributed_approval",
         "unknown_field",
         "evaluation_error"
@@ -64,6 +71,7 @@
           "required_field_missing",
           "required_field_value_mismatch",
           "required_fields_invalid",
+          "required_fields_narrowed",
           "scenario_unknown",
           "change_record_missing",
           "change_recorded_after_action",
@@ -71,6 +79,8 @@
           "authority_revoked_before_dispatch",
           "authority_order_not_proven",
           "dispatch_instant_missing",
+          "revocation_policy_self_issued",
+          "clock_basis_not_proven",
           "conflicting_unattributed_approval",
           "unknown_field",
           "evaluation_error"
@@ -88,7 +98,16 @@
       "type": "array",
       "items": { "type": "string", "minLength": 1 }
     },
+    "requirementTableSource": { "enum": ["default", "receiver", null] },
+    "requirementTableDigest": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$"
+    },
     "requiredFields": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "narrowedFields": {
       "type": "array",
       "items": { "type": "string", "minLength": 1 }
     },
@@ -114,6 +133,7 @@
       "enum": ["not_applicable", "before", "after", "not_proven", "missing"]
     },
     "revocationPolicy": { "enum": ["at_dispatch", "at_approval", null] },
+    "revocationPolicySource": { "enum": ["default", "receiver", null] },
     "authorityCheck": {
       "enum": [
         "not_applicable",

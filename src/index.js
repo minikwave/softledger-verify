@@ -17,7 +17,7 @@
  *   wimse-receiver-verdict WIMSE receiver verdict: ALLOW / REFUSE / STALE / NOT_EVALUABLE
  *   wimse-field-bindings   field_bindings extraction: RFC 6901 pointers, closed surface, uses_remaining
  *   pqc-transition-guard   NIST PQC transition dates, ML-DSA parameter pins, JOSE composite -07, algorithm visibility
- *   handoff-profile        handoff profile layer: approver_id, required_fields, scenario, change record order, authority at dispatch
+ *   handoff-profile        handoff profile layer: approver_id, receiver-pinned required_fields (table provenance), scenario, change record order, exact clock, authority at dispatch
  */
 
 export * from "./x402-settlement.js";

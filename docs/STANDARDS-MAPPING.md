@@ -264,7 +264,7 @@ approval during an agent handoff" (`public-agentprotocol`, 2026-12-31) and the
 15-case approver-authority candidate (`Agent-Authority-Conformance/
 aps-conformance-suite` PR #318, `candidates/aeoess-approver-authority`). The
 profile layer sits over the receiver-verdict core; v0.3.0 modules are
-unchanged (additive v0.4.0-draft). Detail: [`HANDOFF-PROFILE.md`](HANDOFF-PROFILE.md).
+unchanged (v0.4.0, receiver-pinned requirements). Detail: [`HANDOFF-PROFILE.md`](HANDOFF-PROFILE.md).
 
 | Rule | Code | Vector |
 |---|---|---|
@@ -273,15 +273,18 @@ unchanged (additive v0.4.0-draft). Detail: [`HANDOFF-PROFILE.md`](HANDOFF-PROFIL
 | `expected_approver_id` absent or empty → `NOT_EVALUABLE` `expected_approver_missing` | `normalizeExpected` | `HP-13`, `HP-14` |
 | Required field missing on the approval side, the action side, or both → `NOT_EVALUABLE` `required_field_missing` | required-fields phase | `HP-15` … `HP-19` |
 | Required field present on both sides but different → `REFUSE` `required_field_value_mismatch` | required-fields phase | `HP-20` |
-| Record `required_fields` overrides the scenario list; `0` is a value | required-fields phase | `HP-21`, `HP-23`, `HP-24` |
+| Receiver-pinned requirement table: `options.scenarios` (source `receiver`) or the built-in table (source `default`); every result carries `requirementTableSource` and `requirementTableDigest` (sha256 of the canonical resolved table) | `resolveRequirementTable`, `digestHandoffRequirementTable` | regression `next-pin` tests |
+| Record `required_fields` is additive only: the effective list is the pinned list union record additions; a list that omits a pinned field (including `[]`) → `NOT_EVALUABLE` `required_fields_narrowed` (`narrowedFields`); `0` is a value | required-fields phase | `HP-21`, `HP-23`, `HP-24` |
 | Unknown or absent scenario → `NOT_EVALUABLE` `scenario_unknown`, never a throw | `resolveScenario` | `HP-25`, `HP-26`, `HP-30` |
 | Closed shape: unknown field at any level → `NOT_EVALUABLE` `unknown_field` with paths; `closed:false` reports and continues | `collectUnknownFields` | `HP-27` … `HP-29`, `HP-64` |
 | `change_recorded_at` after `performed_at` on an exact clock → `REFUSE` `change_recorded_after_action` | `evaluateChangeOrder` | `HP-31` |
-| Same-second change with no sequence, or a non-exact clock without a sequence → `NOT_EVALUABLE` `change_order_not_proven` | `orderInstants` | `HP-32`, `HP-34`, `HP-37`, `HP-39`, `HP-40` |
+| Same-second change with no sequence, an unparsable time, or no dispatch instant → `NOT_EVALUABLE` `change_order_not_proven` | `orderInstants` | `HP-32`, `HP-34`, `HP-37`, `HP-39`, `HP-40` |
 | Same-second change ordered by `change_sequence` vs `action.sequence` | `orderInstants` | `HP-03`, `HP-33`, `HP-36` |
+| Clock basis must be proven `exact`; omitted / `interval_straddle` / `holder_only` / unknown → `NOT_EVALUABLE` `clock_basis_not_proven` | clock-basis phase | `HP-36`, regression `next-pin` tests |
 | `change_recorded_at` null/blank → `NOT_EVALUABLE` `change_record_missing`; nothing performed falls back to `checked_at` | `evaluateChangeOrder` | `HP-35`, `HP-38` |
-| `revocation_policy: at_dispatch` (default), revoked before dispatch → `REFUSE` `authority_revoked_before_dispatch` | `evaluateAuthorityAtDispatch` | `HP-41`, `HP-44` |
-| `revocation_policy: at_approval` (or `authority_checked_at: approval`) → checked at approval only | `resolveRevocationPolicy` | `HP-05`, `HP-06` |
+| `options.revocationPolicy` (default `strict` = `at_dispatch`), revoked before dispatch → `REFUSE` `authority_revoked_before_dispatch` | `evaluateAuthorityAtDispatch` | `HP-41`, `HP-44` |
+| `options.revocationPolicy: at_approval` → checked at approval only; record `revocation_policy` / `authority_checked_at` never select the policy | `resolveReceiverRevocationPolicy` | `HP-05`, `HP-06` |
+| `options.recordRevocationPolicy: refuse` and a record carrying its own `revocation_policy` → `NOT_EVALUABLE` `revocation_policy_self_issued` | `evaluate` | regression `next-pin` tests |
 | Same-second revocation without a sequence → `NOT_EVALUABLE` `authority_order_not_proven`; dispatch instant missing → `dispatch_instant_missing` | `evaluateAuthorityAtDispatch` | `HP-42`, `HP-46`, `HP-48` |
 | Unattributed later approval with different content → `HOLD_RECONFIRM` `conflicting_unattributed_approval`; reconfirmation resolves it | governing-approval selection | `HP-49` … `HP-51`, `HP-55` … `HP-57` |
 | Later approval from the expected approver supersedes; a known non-expected approver cannot replace | governing-approval selection | `HP-52` … `HP-54` |

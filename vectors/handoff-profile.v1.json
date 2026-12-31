@@ -13,7 +13,9 @@
     ],
     "effectRule": "Only ALLOW carries an effect (effectCount 1); every other verdict carries none.",
     "closedShape": "By default an unknown field at top level or inside approval / action / reconfirmation / later_approvals[i] is NOT_EVALUABLE unknown_field; with closed:false it is reported in unknownFields and evaluation continues.",
-    "timeRule": "Instants must carry an explicit offset. On an exact clock the second decides; a same-second pair or a non-exact clock (interval_straddle, holder_only) is ordered only by sequence numbers (change_sequence / revoke_sequence against action.sequence)."
+    "timeRule": "Instants must carry an explicit offset. The clock basis must be proven exact (clock: exact); omitted, interval_straddle, holder_only or unknown is NOT_EVALUABLE clock_basis_not_proven. On an exact clock the second decides; a same-second pair is ordered only by sequence numbers (change_sequence / revoke_sequence against action.sequence).",
+    "requirementTable": "The requirement table is receiver-pinned: options.scenarios (source receiver) or DEFAULT_HANDOFF_SCENARIOS (source default); the result carries requirementTableSource and requirementTableDigest. A record required_fields is additive only: the effective list is the pinned list union record additions; a record list that omits a pinned field (including []) is NOT_EVALUABLE required_fields_narrowed.",
+    "authorityPolicy": "revocation_policy is a receiver option (options.revocationPolicy, default strict = at_dispatch). A record revocation_policy or authority_checked_at never selects the policy; with options.recordRevocationPolicy refuse a record carrying its own revocation_policy is NOT_EVALUABLE revocation_policy_self_issued."
   },
   "vectors": [
     {
@@ -38,7 +40,8 @@
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
         },
-        "expected_approver_id": "acct:customer-1"
+        "expected_approver_id": "acct:customer-1",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "ALLOW",
@@ -77,7 +80,8 @@
           "sequence": 12
         },
         "expected_approver_id": "acct:customer-1",
-        "change_recorded_at": "2026-12-30T12:07:30Z"
+        "change_recorded_at": "2026-12-30T12:07:30Z",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "ALLOW",
@@ -111,7 +115,8 @@
         },
         "expected_approver_id": "acct:customer-1",
         "change_recorded_at": "2026-12-30T12:08:00Z",
-        "change_sequence": 11
+        "change_sequence": 11,
+        "clock": "exact"
       },
       "expect": {
         "verdict": "ALLOW",
@@ -144,7 +149,8 @@
         },
         "expected_approver_id": "acct:customer-1",
         "revocation_policy": "at_dispatch",
-        "revoked_at": "2026-12-30T12:09:00Z"
+        "revoked_at": "2026-12-30T12:09:00Z",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "ALLOW",
@@ -157,7 +163,7 @@
     {
       "id": "HP-05",
       "group": "baseline",
-      "description": "at_approval policy: a revocation after approval does not refuse -> ALLOW",
+      "description": "receiver pins options.revocationPolicy at_approval (the record revocation_policy is ignored): a revocation after approval does not refuse -> ALLOW",
       "input": {
         "scenario": "order_handoff",
         "approval": {
@@ -178,7 +184,11 @@
         },
         "expected_approver_id": "acct:customer-1",
         "revocation_policy": "at_approval",
-        "revoked_at": "2026-12-30T11:00:00Z"
+        "revoked_at": "2026-12-30T11:00:00Z",
+        "clock": "exact"
+      },
+      "options": {
+        "revocationPolicy": "at_approval"
       },
       "expect": {
         "verdict": "ALLOW",
@@ -191,7 +201,7 @@
     {
       "id": "HP-06",
       "group": "baseline",
-      "description": "authority_checked_at approval without revocation_policy -> at_approval policy",
+      "description": "record authority_checked_at approval cannot select at_approval (receiver default strict): revoked before dispatch -> REFUSE",
       "input": {
         "scenario": "order_handoff",
         "approval": {
@@ -212,14 +222,15 @@
         },
         "expected_approver_id": "acct:customer-1",
         "authority_checked_at": "approval",
-        "revoked_at": "2026-12-30T12:05:00Z"
+        "revoked_at": "2026-12-30T12:05:00Z",
+        "clock": "exact"
       },
       "expect": {
-        "verdict": "ALLOW",
-        "reason": "approved",
-        "effectCount": 1,
-        "revocationPolicy": "at_approval",
-        "authorityCheck": "checked_at_approval"
+        "verdict": "REFUSE",
+        "reason": "authority_revoked_before_dispatch",
+        "effectCount": 0,
+        "revocationPolicy": "at_dispatch",
+        "authorityCheck": "revoked_before_dispatch"
       }
     },
     {
@@ -246,7 +257,8 @@
         },
         "expected_approver_id": "acct:customer-1",
         "revocation_policy": "at_dispatch",
-        "revoked_at": null
+        "revoked_at": null,
+        "clock": "exact"
       },
       "expect": {
         "verdict": "ALLOW",
@@ -278,7 +290,8 @@
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
         },
-        "expected_approver_id": "acct:customer-1"
+        "expected_approver_id": "acct:customer-1",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "ALLOW",
@@ -315,7 +328,8 @@
         "expected_approver_id": [
           "acct:customer-1",
           "acct:manager-1"
-        ]
+        ],
+        "clock": "exact"
       },
       "expect": {
         "verdict": "ALLOW",
@@ -346,7 +360,8 @@
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
         },
-        "expected_approver_id": "acct:customer-1"
+        "expected_approver_id": "acct:customer-1",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -378,7 +393,8 @@
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
         },
-        "expected_approver_id": "acct:customer-1"
+        "expected_approver_id": "acct:customer-1",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -409,7 +425,8 @@
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
         },
-        "expected_approver_id": "acct:customer-1"
+        "expected_approver_id": "acct:customer-1",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "REFUSE",
@@ -440,7 +457,8 @@
           },
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
-        }
+        },
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -471,7 +489,8 @@
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
         },
-        "expected_approver_id": []
+        "expected_approver_id": [],
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -500,7 +519,8 @@
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
         },
-        "expected_approver_id": "acct:customer-1"
+        "expected_approver_id": "acct:customer-1",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -535,7 +555,8 @@
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
         },
-        "expected_approver_id": "acct:customer-1"
+        "expected_approver_id": "acct:customer-1",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -569,7 +590,8 @@
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
         },
-        "expected_approver_id": "acct:customer-1"
+        "expected_approver_id": "acct:customer-1",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -609,7 +631,8 @@
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
         },
-        "expected_approver_id": "acct:customer-1"
+        "expected_approver_id": "acct:customer-1",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -645,7 +668,8 @@
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
         },
-        "expected_approver_id": "acct:customer-1"
+        "expected_approver_id": "acct:customer-1",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -681,7 +705,8 @@
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
         },
-        "expected_approver_id": "acct:customer-1"
+        "expected_approver_id": "acct:customer-1",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "REFUSE",
@@ -696,7 +721,7 @@
     {
       "id": "HP-21",
       "group": "required_fields",
-      "description": "record required_fields overrides the scenario list: a field outside it may differ -> ALLOW",
+      "description": "record required_fields [amount] tries to narrow the pinned order_handoff list: delivery_address is still required (additive only) and its values differ -> REFUSE required_field_value_mismatch, narrowedFields",
       "input": {
         "scenario": "order_handoff",
         "approval": {
@@ -718,16 +743,23 @@
         "expected_approver_id": "acct:customer-1",
         "required_fields": [
           "amount"
-        ]
+        ],
+        "clock": "exact"
       },
       "expect": {
-        "verdict": "ALLOW",
-        "reason": "approved",
-        "effectCount": 1,
+        "verdict": "REFUSE",
+        "reason": "required_field_value_mismatch",
+        "effectCount": 0,
         "requiredFields": [
-          "amount"
+          "amount",
+          "delivery_address"
         ],
-        "mismatchedFields": []
+        "mismatchedFields": [
+          "delivery_address"
+        ],
+        "narrowedFields": [
+          "delivery_address"
+        ]
       }
     },
     {
@@ -753,7 +785,8 @@
           "sequence": 12
         },
         "expected_approver_id": "acct:customer-1",
-        "required_fields": "amount"
+        "required_fields": "amount",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -783,7 +816,8 @@
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
         },
-        "expected_approver_id": "acct:customer-1"
+        "expected_approver_id": "acct:customer-1",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "ALLOW",
@@ -795,7 +829,7 @@
     {
       "id": "HP-24",
       "group": "required_fields",
-      "description": "Empty required_fields list on the record: no field is bound -> ALLOW",
+      "description": "empty required_fields list on the record cannot drop the pinned fields: narrowedFields, delivery_address still checked and its values differ -> REFUSE",
       "input": {
         "scenario": "order_handoff",
         "approval": {
@@ -815,14 +849,24 @@
           "sequence": 12
         },
         "expected_approver_id": "acct:customer-1",
-        "required_fields": []
+        "required_fields": [],
+        "clock": "exact"
       },
       "expect": {
-        "verdict": "ALLOW",
-        "reason": "approved",
-        "effectCount": 1,
-        "requiredFields": [],
-        "missingFields": []
+        "verdict": "REFUSE",
+        "reason": "required_field_value_mismatch",
+        "effectCount": 0,
+        "requiredFields": [
+          "amount",
+          "delivery_address"
+        ],
+        "mismatchedFields": [
+          "delivery_address"
+        ],
+        "narrowedFields": [
+          "amount",
+          "delivery_address"
+        ]
       }
     },
     {
@@ -847,7 +891,8 @@
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
         },
-        "expected_approver_id": "acct:customer-1"
+        "expected_approver_id": "acct:customer-1",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -876,7 +921,8 @@
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
         },
-        "expected_approver_id": "acct:customer-1"
+        "expected_approver_id": "acct:customer-1",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -907,7 +953,8 @@
           "sequence": 12
         },
         "expected_approver_id": "acct:customer-1",
-        "note": "free text"
+        "note": "free text",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -941,7 +988,8 @@
           "sequence": 12
         },
         "expected_approver_id": "acct:customer-1",
-        "note": "free text"
+        "note": "free text",
+        "clock": "exact"
       },
       "options": {
         "closed": false
@@ -978,7 +1026,8 @@
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
         },
-        "expected_approver_id": "acct:customer-1"
+        "expected_approver_id": "acct:customer-1",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -1009,7 +1058,8 @@
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
         },
-        "expected_approver_id": "acct:customer-1"
+        "expected_approver_id": "acct:customer-1",
+        "clock": "exact"
       },
       "options": {
         "scenarios": {
@@ -1049,7 +1099,8 @@
           "sequence": 12
         },
         "expected_approver_id": "acct:customer-1",
-        "change_recorded_at": "2026-12-30T12:08:30Z"
+        "change_recorded_at": "2026-12-30T12:08:30Z",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "REFUSE",
@@ -1081,7 +1132,8 @@
           "sequence": 12
         },
         "expected_approver_id": "acct:customer-1",
-        "change_recorded_at": "2026-12-30T12:08:00Z"
+        "change_recorded_at": "2026-12-30T12:08:00Z",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -1114,7 +1166,8 @@
         },
         "expected_approver_id": "acct:customer-1",
         "change_recorded_at": "2026-12-30T12:08:00Z",
-        "change_sequence": 13
+        "change_sequence": 13,
+        "clock": "exact"
       },
       "expect": {
         "verdict": "REFUSE",
@@ -1147,7 +1200,8 @@
         },
         "expected_approver_id": "acct:customer-1",
         "change_recorded_at": "2026-12-30T12:08:00Z",
-        "change_sequence": 12
+        "change_sequence": 12,
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -1179,7 +1233,8 @@
           "sequence": 12
         },
         "expected_approver_id": "acct:customer-1",
-        "change_recorded_at": null
+        "change_recorded_at": null,
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -1191,7 +1246,7 @@
     {
       "id": "HP-36",
       "group": "change_record",
-      "description": "holder_only clock with a sequence showing the change before the action -> ALLOW",
+      "description": "holder_only clock: a sequence shows the change before the action, but the clock basis is not proven exact -> NOT_EVALUABLE clock_basis_not_proven",
       "input": {
         "scenario": "order_handoff",
         "approval": {
@@ -1216,9 +1271,9 @@
         "change_sequence": 11
       },
       "expect": {
-        "verdict": "ALLOW",
-        "reason": "approved",
-        "effectCount": 1,
+        "verdict": "NOT_EVALUABLE",
+        "reason": "clock_basis_not_proven",
+        "effectCount": 0,
         "changeOrder": "before"
       }
     },
@@ -1279,7 +1334,8 @@
         },
         "expected_approver_id": "acct:customer-1",
         "checked_at": "2026-12-30T12:10:00Z",
-        "change_recorded_at": "2026-12-30T12:07:30Z"
+        "change_recorded_at": "2026-12-30T12:07:30Z",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "ALLOW",
@@ -1311,7 +1367,8 @@
           "sequence": 12
         },
         "expected_approver_id": "acct:customer-1",
-        "change_recorded_at": "2026-12-30T12:07:30Z"
+        "change_recorded_at": "2026-12-30T12:07:30Z",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -1343,7 +1400,8 @@
           "sequence": 12
         },
         "expected_approver_id": "acct:customer-1",
-        "change_recorded_at": "2026-12-30T12:07:30"
+        "change_recorded_at": "2026-12-30T12:07:30",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -1376,7 +1434,8 @@
         },
         "expected_approver_id": "acct:customer-1",
         "revocation_policy": "at_dispatch",
-        "revoked_at": "2026-12-30T12:05:00Z"
+        "revoked_at": "2026-12-30T12:05:00Z",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "REFUSE",
@@ -1410,7 +1469,8 @@
         },
         "expected_approver_id": "acct:customer-1",
         "revocation_policy": "at_dispatch",
-        "revoked_at": "2026-12-30T12:08:00Z"
+        "revoked_at": "2026-12-30T12:08:00Z",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -1444,7 +1504,8 @@
         "expected_approver_id": "acct:customer-1",
         "revocation_policy": "at_dispatch",
         "revoked_at": "2026-12-30T12:08:00Z",
-        "revoke_sequence": 13
+        "revoke_sequence": 13,
+        "clock": "exact"
       },
       "expect": {
         "verdict": "ALLOW",
@@ -1478,7 +1539,8 @@
         "expected_approver_id": "acct:customer-1",
         "revocation_policy": "at_dispatch",
         "revoked_at": "2026-12-30T12:08:00Z",
-        "revoke_sequence": 11
+        "revoke_sequence": 11,
+        "clock": "exact"
       },
       "expect": {
         "verdict": "REFUSE",
@@ -1512,7 +1574,8 @@
         "expected_approver_id": "acct:customer-1",
         "revocation_policy": "at_dispatch",
         "checked_at": "2026-12-30T12:08:00Z",
-        "revoked_at": "2026-12-30T12:09:00Z"
+        "revoked_at": "2026-12-30T12:09:00Z",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "ALLOW",
@@ -1545,7 +1608,8 @@
         },
         "expected_approver_id": "acct:customer-1",
         "revocation_policy": "at_dispatch",
-        "revoked_at": "2026-12-30T12:05:00Z"
+        "revoked_at": "2026-12-30T12:05:00Z",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -1578,7 +1642,8 @@
         },
         "expected_approver_id": "acct:customer-1",
         "revocation_policy": "at_dispatch",
-        "revoked_at": "  "
+        "revoked_at": "  ",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "ALLOW",
@@ -1611,7 +1676,8 @@
         },
         "expected_approver_id": "acct:customer-1",
         "revocation_policy": "at_dispatch",
-        "revoked_at": "yesterday"
+        "revoked_at": "yesterday",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -1652,7 +1718,8 @@
               "delivery_address": "80 Harbour Road"
             }
           }
-        ]
+        ],
+        "clock": "exact"
       },
       "expect": {
         "verdict": "HOLD_RECONFIRM",
@@ -1703,7 +1770,8 @@
             "amount": 49,
             "delivery_address": "12 Elm Street"
           }
-        }
+        },
+        "clock": "exact"
       },
       "expect": {
         "verdict": "ALLOW",
@@ -1746,7 +1814,8 @@
               "delivery_address": "12 Elm Street"
             }
           }
-        ]
+        ],
+        "clock": "exact"
       },
       "expect": {
         "verdict": "ALLOW",
@@ -1787,7 +1856,8 @@
               "delivery_address": "80 Harbour Road"
             }
           }
-        ]
+        ],
+        "clock": "exact"
       },
       "expect": {
         "verdict": "ALLOW",
@@ -1828,7 +1898,8 @@
               "delivery_address": "80 Harbour Road"
             }
           }
-        ]
+        ],
+        "clock": "exact"
       },
       "expect": {
         "verdict": "REFUSE",
@@ -1872,7 +1943,8 @@
               "delivery_address": "80 Harbour Road"
             }
           }
-        ]
+        ],
+        "clock": "exact"
       },
       "expect": {
         "verdict": "ALLOW",
@@ -1922,7 +1994,8 @@
             "amount": 49,
             "delivery_address": "12 Elm Street"
           }
-        }
+        },
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
@@ -1972,7 +2045,8 @@
             "amount": 49,
             "delivery_address": "12 Elm Street"
           }
-        }
+        },
+        "clock": "exact"
       },
       "expect": {
         "verdict": "REFUSE",
@@ -2021,7 +2095,8 @@
             "amount": 49,
             "delivery_address": "80 Harbour Road"
           }
-        }
+        },
+        "clock": "exact"
       },
       "expect": {
         "verdict": "REFUSE",
@@ -2067,7 +2142,8 @@
           }
         ],
         "revocation_policy": "at_dispatch",
-        "revoked_at": "2026-12-30T12:06:00Z"
+        "revoked_at": "2026-12-30T12:06:00Z",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "REFUSE",
@@ -2101,7 +2177,8 @@
           "performed_at": "2026-12-30T12:08:00Z",
           "sequence": 12
         },
-        "expected_approver_id": "acct:customer-1"
+        "expected_approver_id": "acct:customer-1",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "REFUSE",
@@ -2136,7 +2213,8 @@
           "sequence": 12
         },
         "expected_approver_id": "acct:customer-1",
-        "change_recorded_at": "2026-12-30T12:08:30Z"
+        "change_recorded_at": "2026-12-30T12:08:30Z",
+        "clock": "exact"
       },
       "expect": {
         "verdict": "REFUSE",
@@ -2214,7 +2292,8 @@
             },
             "source": "page"
           }
-        ]
+        ],
+        "clock": "exact"
       },
       "expect": {
         "verdict": "NOT_EVALUABLE",
