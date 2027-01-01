@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://softledger-verify.local/schemas/evidence-binding.v1.schema.json",
+  "title": "Evidence binding v1",
+  "description": "Output of gradeEvidenceOccurrence. BOUND means the sha256 of the covered line range equals the occurrence's sha256 and the occurrence's ruleSetDigest and toolRevision equal the receiver's pinned values. DIGEST_MISMATCH, RANGE_OUT_OF_BOUNDS, RULE_REVISION_UNPINNED and NOT_EVALUABLE are all non-bound; only BOUND is true.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "bound",
+    "path",
+    "lineStart",
+    "lineEnd",
+    "computedSha256",
+    "claimedSha256",
+    "ruleSetDigest",
+    "toolRevision",
+    "pinned",
+    "reasons"
+  ],
+  "properties": {
+    "schema": { "const": "softledger-verify.evidence-binding.v1" },
+    "status": {
+      "enum": [
+        "BOUND",
+        "DIGEST_MISMATCH",
+        "RANGE_OUT_OF_BOUNDS",
+        "RULE_REVISION_UNPINNED",
+        "NOT_EVALUABLE"
+      ]
+    },
+    "bound": { "type": "boolean" },
+    "path": { "type": ["string", "null"] },
+    "lineStart": { "type": ["integer", "null"], "minimum": 1 },
+    "lineEnd": { "type": ["integer", "null"], "minimum": 1 },
+    "computedSha256": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "claimedSha256": { "type": ["string", "null"] },
+    "ruleSetDigest": { "type": ["string", "null"] },
+    "toolRevision": { "type": ["string", "null"] },
+    "pinned": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["ruleSetDigest", "toolRevision"],
+      "properties": {
+        "ruleSetDigest": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+        "toolRevision": { "type": "string", "minLength": 1 }
+      }
+    },
+    "reasons": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  }
+}

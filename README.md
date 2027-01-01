@@ -50,6 +50,7 @@ an RPC URL or customer data.
 | NIST PQC transition guard | `@softledgers/verify/pqc-transition-guard` | Transition dates from NIST CSRC (EC under 384 bits deprecated 2026-12-30, disallowed after 2027-12-31), ML-DSA parameter-set pins (`ML-DSA-44` published WD vs `ML-DSA-65` editor's draft), JOSE composite `-07` removed algorithms, and per-hop algorithm visibility |
 | Handoff profile (v0.4.0) | `@softledgers/verify/handoff-profile` | The profile layer over the receiver verdict: `approver_id` missing (NOT_EVALUABLE) vs a different account (REFUSE), two-sided `required_fields` from a receiver-pinned table (record additions only; a narrowed list is `required_fields_narrowed`, provenance in `requirementTableSource` / `requirementTableDigest`), unknown `scenario` never throws, `change_recorded_at` vs `performed_at` order (same second needs a sequence), authority at dispatch under the receiver's `revocationPolicy` (default `strict` = `at_dispatch`; a record's own `revocation_policy` is ignored or refused), a proven `exact` clock required (`clock_basis_not_proven`), a conflicting unattributed later approval → `HOLD_RECONFIRM` (`conflicting_unattributed_approval`), and a closed shape reporting `unknown_field` |
 | Two-level verdict (v0.5.0-draft) | `@softledgers/verify/two-level-verdict` | Separates the bare conformance verdict (`final_verdict`: `PASS` / `FAIL` / `INCONCLUSIVE`, no parenthesised gloss) from the enforcement decision (`permit` / `remediate` / `block` / `escalate` / `indeterminate`): `INCONCLUSIVE` → `indeterminate` and nothing else, `indeterminate` is not `permit` (only `permit` carries an effect), a record cannot select its own decision, and `checkReasonSupport` rejects a recorded reason the record's evidence contradicts (the WG2 negative control) |
+| Evidence binding (v0.5.0-draft) | `@softledgers/verify/evidence-binding` | Binds a finding to the exact bytes of its line range (sha256 over lines joined with `\n` plus one trailing `\n`) and to the pinned rule-set digest and tool revision: `BOUND` / `DIGEST_MISMATCH` / `RANGE_OUT_OF_BOUNDS` / `RULE_REVISION_UNPINNED` / `NOT_EVALUABLE`; only `BOUND` is true |
 
 Every module ships with JSON test vectors under `vectors/` and a JSON Schema
 under `schemas/` where a record shape is defined.
@@ -117,13 +118,17 @@ Precedence `REFUSE` > `HOLD_RECONFIRM` > `NOT_EVALUABLE` > `ALLOW`; only
 `ALLOW` carries an effect. No v0.3.0 module changes behaviour; see
 [`docs/HANDOFF-PROFILE.md`](docs/HANDOFF-PROFILE.md).
 
-Version 0.5.0-draft adds one module. `two-level-verdict` separates the bare
+Version 0.5.0-draft adds two modules. `two-level-verdict` separates the bare
 conformance verdict (`final_verdict`: `PASS` / `FAIL` / `INCONCLUSIVE`) from
 the enforcement decision (`permit` / `remediate` / `block` / `escalate` /
 `indeterminate`): `INCONCLUSIVE` maps to `indeterminate` and nothing else, an
 `indeterminate` decision is not `permit`, and a recorded reason must be backed
-by the record's own evidence (`checkReasonSupport`). No earlier
-module changes behaviour; see [`docs/TWO-LEVEL-VERDICT.md`](docs/TWO-LEVEL-VERDICT.md).
+by the record's own evidence (`checkReasonSupport`). `evidence-binding` ties a
+finding to the exact bytes of its line range (sha256) and to the rule-set
+digest and tool revision that produced it (`BOUND`, `DIGEST_MISMATCH`,
+`RANGE_OUT_OF_BOUNDS`, `RULE_REVISION_UNPINNED`, `NOT_EVALUABLE`). No earlier
+module changes behaviour; see [`docs/TWO-LEVEL-VERDICT.md`](docs/TWO-LEVEL-VERDICT.md)
+and [`docs/EVIDENCE-BINDING.md`](docs/EVIDENCE-BINDING.md).
 
 Only the finality state machine is adapted from an existing SoftLedger Engine
 module (`finality.ts`). The four verification modules are new reference
@@ -540,6 +545,41 @@ const support = checkReasonSupport({
 both levels: the decision plus `reason_check` and `record_valid`. See
 [`docs/TWO-LEVEL-VERDICT.md`](docs/TWO-LEVEL-VERDICT.md).
 
+### Evidence binding (v0.5.0-draft)
+
+```js
+import {
+  createEvidenceOccurrence,
+  gradeEvidenceOccurrence,
+  digestRuleSet,
+} from "@softledgers/verify/evidence-binding";
+
+const ruleSet = { family: "pq-hash", version: "2026.12", rules: [/* … */] };
+const source = "line one: alpha\nline two: beta\nline three: gamma\n";
+const occurrence = createEvidenceOccurrence({
+  path: "src/config/sample.txt",
+  lineStart: 1,
+  lineEnd: 2,
+  source,
+  ruleSet,
+  toolRevision: "pqaudit/1.1.0+3c39749",
+});
+
+const graded = gradeEvidenceOccurrence(occurrence, {
+  source,
+  pinned: { ruleSetDigest: digestRuleSet(ruleSet), toolRevision: "pqaudit/1.1.0+3c39749" },
+});
+// graded.status === "BOUND", graded.bound === true
+// one byte changed in the covered lines -> DIGEST_MISMATCH
+// lineEnd past the last line -> RANGE_OUT_OF_BOUNDS
+// ruleSetDigest / toolRevision missing or unequal to the pin -> RULE_REVISION_UNPINNED
+// malformed input -> NOT_EVALUABLE
+```
+
+Covered bytes are the covered lines joined with `\n` plus one trailing `\n`;
+`path` is a POSIX relative path. Only `BOUND` is true. See
+[`docs/EVIDENCE-BINDING.md`](docs/EVIDENCE-BINDING.md).
+
 ### WIMSE field_bindings and uses_remaining
 
 ```js
@@ -687,6 +727,7 @@ canTransitionFinality("SETTLED", "FAILED");         // false
 | `vectors/pqc-transition-guard.v1.json` | 16 transition-date rows, 8 JOSE composite labels against -07, 3 algorithm-visibility chains |
 | `vectors/handoff-profile.v1.json` | 64 handoff profile rows: clean baseline (clock exact), approver_id missing / mismatch, required_fields on either or both sides, a narrowed record required_fields list, value mismatch, unknown scenario, closed shape and closed:false, change_recorded_at before / after / same-second without a sequence, authority at dispatch / at approval (receiver option) / same-second, conflicting unattributed approval and reconfirmation, precedence, malformed records |
 | `vectors/two-level-verdict.v1.json` | 14 verdict rows (AO-1 FAIL→block, AO-2 PASS→permit, AO-3 INCONCLUSIVE→indeterminate, annotated and padded verdicts rejected, record-requested decisions rejected, FAIL receiver mapping to remediate / escalate and invalid mappings to block, unknown/missing verdicts fail closed) + 7 reason-support rows including the Lei negative control (F / T-A originals supported, both swapped reasons `REASON_NOT_SUPPORTED` with the decision unchanged, incomplete evidence, undefined reason, missing recorded reason) |
+| `vectors/evidence-binding.v1.json` | 19 binding rows: BOUND for a line range and a single line, one-byte tamper → DIGEST_MISMATCH, range past EOF → RANGE_OUT_OF_BOUNDS, missing rule-set digest / tool revision / pin or unequal pin → RULE_REVISION_UNPINNED, incomplete pin / invalid path / range / sha / missing source / source path mismatch → NOT_EVALUABLE, CRLF and no-trailing-newline normalization |
 
 Vector provenance notes are inside each file. No key material or signature
 bytes are included.
@@ -743,6 +784,10 @@ The exact rule-to-code mapping is in
   `INCONCLUSIVE`) beside the five enforcement decisions (`permit`, `remediate`,
   `block`, `escalate`, `indeterminate`), `indeterminate` is not `permit`, and a
   recorded reason must be backed by the record's own evidence.
+- pqaudit CBOM / SARIF comparison (`techwithshadab/pqaudit` PR #70, pqaudit
+  1.1.0, 2027-01-01/02) — evidence binding: line-range sha256 over the covered
+  bytes plus rule-set digest and tool revision, so an occurrence can be
+  replayed against the same bytes under the same rules.
 
 ## Naming and license
 

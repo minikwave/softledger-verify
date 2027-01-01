@@ -1,0 +1,384 @@
+{
+  "schema": "softledger.verify.vector.v1",
+  "module": "evidence-binding",
+  "description": "Bind a scanner finding to the exact bytes of its line range and to the rule set digest / tool revision that produced it. Covered bytes are lines lineStart..lineEnd (1-based inclusive) joined with \\n plus one trailing \\n. Status precedence: NOT_EVALUABLE > RANGE_OUT_OF_BOUNDS > RULE_REVISION_UNPINNED > DIGEST_MISMATCH > BOUND.",
+  "normalization": {
+    "path": "POSIX relative path; no leading /, no .. segment, no backslash, no drive letter",
+    "range": "lineStart..lineEnd 1-based inclusive, lineStart <= lineEnd",
+    "newlines": "CRLF and CR are normalized to LF before line splitting; one trailing newline at end of file does not add a line",
+    "covered_bytes": "covered lines joined with \\n plus exactly one trailing \\n",
+    "example": {
+      "source": "line one: alpha\nline two: beta\nline three: gamma\n",
+      "lineStart": 1,
+      "lineEnd": 2,
+      "covered_bytes": "line one: alpha\nline two: beta\n",
+      "sha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215"
+    }
+  },
+  "fixture": {
+    "source": "line one: alpha\nline two: beta\nline three: gamma\n",
+    "sourceTampered": "line one: alpha\nline two: betA\nline three: gamma\n",
+    "ruleSet": {
+      "family": "pq-hash",
+      "version": "2026.12",
+      "rules": [
+        { "id": "R-1", "severity": "medium", "kind": "js-sha256-call" },
+        { "id": "R-2", "severity": "high", "kind": "python-sha256-call" }
+      ]
+    },
+    "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+    "otherRuleSetDigest": "4cca86fd7cbfe3dfdbfc4ee605a6ef8fe40f0b1cc218ca2c1da85d729a4457db",
+    "toolRevision": "pqaudit/1.1.0+3c39749",
+    "pinned": {
+      "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+      "toolRevision": "pqaudit/1.1.0+3c39749"
+    }
+  },
+  "vectors": [
+    {
+      "id": "bound-lines-1-2",
+      "occurrence": {
+        "path": "src/config/sample.txt",
+        "lineStart": 1,
+        "lineEnd": 2,
+        "sha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215",
+        "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+        "toolRevision": "pqaudit/1.1.0+3c39749"
+      },
+      "context": {
+        "sourceRef": "source",
+        "sourcePath": "src/config/sample.txt",
+        "pinnedRef": "pinned"
+      },
+      "expect": {
+        "status": "BOUND",
+        "bound": true,
+        "reasons": [],
+        "computedSha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215"
+      }
+    },
+    {
+      "id": "bound-single-line-3-3",
+      "occurrence": {
+        "path": "src/config/sample.txt",
+        "lineStart": 3,
+        "lineEnd": 3,
+        "sha256": "cc2e238b8484b67542680c70045957cac5854b8f6c95f45e200b0067500e9da4",
+        "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+        "toolRevision": "pqaudit/1.1.0+3c39749"
+      },
+      "context": { "sourceRef": "source", "pinnedRef": "pinned" },
+      "expect": {
+        "status": "BOUND",
+        "bound": true,
+        "reasons": [],
+        "computedSha256": "cc2e238b8484b67542680c70045957cac5854b8f6c95f45e200b0067500e9da4"
+      }
+    },
+    {
+      "id": "one-byte-tamper-line-2",
+      "occurrence": {
+        "path": "src/config/sample.txt",
+        "lineStart": 1,
+        "lineEnd": 2,
+        "sha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215",
+        "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+        "toolRevision": "pqaudit/1.1.0+3c39749"
+      },
+      "context": { "sourceRef": "sourceTampered", "pinnedRef": "pinned" },
+      "expect": {
+        "status": "DIGEST_MISMATCH",
+        "bound": false,
+        "reasons": ["range_digest_mismatch"],
+        "computedSha256": "b639c32b485585aa23610ae857594117cc0942d9b6a0473424c450c4f62593c0"
+      }
+    },
+    {
+      "id": "range-end-past-eof",
+      "occurrence": {
+        "path": "src/config/sample.txt",
+        "lineStart": 2,
+        "lineEnd": 5,
+        "sha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215",
+        "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+        "toolRevision": "pqaudit/1.1.0+3c39749"
+      },
+      "context": { "sourceRef": "source", "pinnedRef": "pinned" },
+      "expect": {
+        "status": "RANGE_OUT_OF_BOUNDS",
+        "bound": false,
+        "reasons": ["line_end_past_eof"]
+      }
+    },
+    {
+      "id": "range-start-past-eof",
+      "occurrence": {
+        "path": "src/config/sample.txt",
+        "lineStart": 4,
+        "lineEnd": 4,
+        "sha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215",
+        "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+        "toolRevision": "pqaudit/1.1.0+3c39749"
+      },
+      "context": { "sourceRef": "source", "pinnedRef": "pinned" },
+      "expect": {
+        "status": "RANGE_OUT_OF_BOUNDS",
+        "bound": false,
+        "reasons": ["line_start_past_eof"]
+      }
+    },
+    {
+      "id": "rule-set-digest-missing",
+      "occurrence": {
+        "path": "src/config/sample.txt",
+        "lineStart": 1,
+        "lineEnd": 2,
+        "sha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215",
+        "ruleSetDigest": "",
+        "toolRevision": "pqaudit/1.1.0+3c39749"
+      },
+      "context": { "sourceRef": "source", "pinnedRef": "pinned" },
+      "expect": {
+        "status": "RULE_REVISION_UNPINNED",
+        "bound": false,
+        "reasons": ["rule_set_digest_missing"]
+      }
+    },
+    {
+      "id": "tool-revision-missing",
+      "occurrence": {
+        "path": "src/config/sample.txt",
+        "lineStart": 1,
+        "lineEnd": 2,
+        "sha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215",
+        "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+        "toolRevision": "   "
+      },
+      "context": { "sourceRef": "source", "pinnedRef": "pinned" },
+      "expect": {
+        "status": "RULE_REVISION_UNPINNED",
+        "bound": false,
+        "reasons": ["tool_revision_missing"]
+      }
+    },
+    {
+      "id": "rule-set-digest-not-pinned",
+      "occurrence": {
+        "path": "src/config/sample.txt",
+        "lineStart": 1,
+        "lineEnd": 2,
+        "sha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215",
+        "ruleSetDigest": "4cca86fd7cbfe3dfdbfc4ee605a6ef8fe40f0b1cc218ca2c1da85d729a4457db",
+        "toolRevision": "pqaudit/1.1.0+3c39749"
+      },
+      "context": { "sourceRef": "source", "pinnedRef": "pinned" },
+      "expect": {
+        "status": "RULE_REVISION_UNPINNED",
+        "bound": false,
+        "reasons": ["rule_set_digest_mismatch"]
+      }
+    },
+    {
+      "id": "tool-revision-not-pinned",
+      "occurrence": {
+        "path": "src/config/sample.txt",
+        "lineStart": 1,
+        "lineEnd": 2,
+        "sha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215",
+        "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+        "toolRevision": "pqaudit/1.0.0+other"
+      },
+      "context": { "sourceRef": "source", "pinnedRef": "pinned" },
+      "expect": {
+        "status": "RULE_REVISION_UNPINNED",
+        "bound": false,
+        "reasons": ["tool_revision_mismatch"]
+      }
+    },
+    {
+      "id": "no-pin-supplied",
+      "occurrence": {
+        "path": "src/config/sample.txt",
+        "lineStart": 1,
+        "lineEnd": 2,
+        "sha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215",
+        "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+        "toolRevision": "pqaudit/1.1.0+3c39749"
+      },
+      "context": { "sourceRef": "source" },
+      "expect": {
+        "status": "RULE_REVISION_UNPINNED",
+        "bound": false,
+        "reasons": ["pin_missing"]
+      }
+    },
+    {
+      "id": "pin-incomplete",
+      "occurrence": {
+        "path": "src/config/sample.txt",
+        "lineStart": 1,
+        "lineEnd": 2,
+        "sha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215",
+        "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+        "toolRevision": "pqaudit/1.1.0+3c39749"
+      },
+      "context": {
+        "sourceRef": "source",
+        "pinned": { "ruleSetDigest": "not-a-digest", "toolRevision": "pqaudit/1.1.0+3c39749" }
+      },
+      "expect": {
+        "status": "NOT_EVALUABLE",
+        "bound": false,
+        "reasons": ["pin_incomplete"]
+      }
+    },
+    {
+      "id": "input-path-absolute",
+      "occurrence": {
+        "path": "/etc/sample.txt",
+        "lineStart": 1,
+        "lineEnd": 2,
+        "sha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215",
+        "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+        "toolRevision": "pqaudit/1.1.0+3c39749"
+      },
+      "context": { "sourceRef": "source", "pinnedRef": "pinned" },
+      "expect": {
+        "status": "NOT_EVALUABLE",
+        "bound": false,
+        "reasons": ["path_invalid"]
+      }
+    },
+    {
+      "id": "input-path-traversal",
+      "occurrence": {
+        "path": "src/../secret.txt",
+        "lineStart": 1,
+        "lineEnd": 2,
+        "sha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215",
+        "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+        "toolRevision": "pqaudit/1.1.0+3c39749"
+      },
+      "context": { "sourceRef": "source", "pinnedRef": "pinned" },
+      "expect": {
+        "status": "NOT_EVALUABLE",
+        "bound": false,
+        "reasons": ["path_invalid"]
+      }
+    },
+    {
+      "id": "input-range-zero-start",
+      "occurrence": {
+        "path": "src/config/sample.txt",
+        "lineStart": 0,
+        "lineEnd": 2,
+        "sha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215",
+        "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+        "toolRevision": "pqaudit/1.1.0+3c39749"
+      },
+      "context": { "sourceRef": "source", "pinnedRef": "pinned" },
+      "expect": {
+        "status": "NOT_EVALUABLE",
+        "bound": false,
+        "reasons": ["range_invalid"]
+      }
+    },
+    {
+      "id": "input-sha-malformed",
+      "occurrence": {
+        "path": "src/config/sample.txt",
+        "lineStart": 1,
+        "lineEnd": 2,
+        "sha256": "not-a-sha256",
+        "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+        "toolRevision": "pqaudit/1.1.0+3c39749"
+      },
+      "context": { "sourceRef": "source", "pinnedRef": "pinned" },
+      "expect": {
+        "status": "NOT_EVALUABLE",
+        "bound": false,
+        "reasons": ["sha256_invalid"]
+      }
+    },
+    {
+      "id": "input-source-unavailable",
+      "occurrence": {
+        "path": "src/config/sample.txt",
+        "lineStart": 1,
+        "lineEnd": 2,
+        "sha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215",
+        "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+        "toolRevision": "pqaudit/1.1.0+3c39749"
+      },
+      "context": { "pinnedRef": "pinned" },
+      "expect": {
+        "status": "NOT_EVALUABLE",
+        "bound": false,
+        "reasons": ["source_unavailable"]
+      }
+    },
+    {
+      "id": "input-source-path-mismatch",
+      "occurrence": {
+        "path": "src/config/sample.txt",
+        "lineStart": 1,
+        "lineEnd": 2,
+        "sha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215",
+        "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+        "toolRevision": "pqaudit/1.1.0+3c39749"
+      },
+      "context": {
+        "sourceRef": "source",
+        "sourcePath": "src/config/other.txt",
+        "pinnedRef": "pinned"
+      },
+      "expect": {
+        "status": "NOT_EVALUABLE",
+        "bound": false,
+        "reasons": ["source_path_mismatch"]
+      }
+    },
+    {
+      "id": "crlf-source-normalizes-to-lf",
+      "occurrence": {
+        "path": "src/config/sample.txt",
+        "lineStart": 1,
+        "lineEnd": 2,
+        "sha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215",
+        "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+        "toolRevision": "pqaudit/1.1.0+3c39749"
+      },
+      "context": {
+        "source": "line one: alpha\r\nline two: beta\r\nline three: gamma\r\n",
+        "pinnedRef": "pinned"
+      },
+      "expect": {
+        "status": "BOUND",
+        "bound": true,
+        "reasons": [],
+        "computedSha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215"
+      }
+    },
+    {
+      "id": "no-trailing-newline-source",
+      "occurrence": {
+        "path": "src/config/sample.txt",
+        "lineStart": 1,
+        "lineEnd": 2,
+        "sha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215",
+        "ruleSetDigest": "0bc867bdbe8af9238f52a38f9ad7f5837d0e4de9d9b25eb282189d7ff45af759",
+        "toolRevision": "pqaudit/1.1.0+3c39749"
+      },
+      "context": {
+        "source": "line one: alpha\nline two: beta\nline three: gamma",
+        "pinnedRef": "pinned"
+      },
+      "expect": {
+        "status": "BOUND",
+        "bound": true,
+        "reasons": [],
+        "computedSha256": "f36e7a84bf30f80aa5ab0c351808af9ee3bb012a963cb02306e3ac5106f9a215"
+      }
+    }
+  ]
+}

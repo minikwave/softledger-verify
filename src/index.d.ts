@@ -15,3 +15,4 @@ export * from "./wimse-field-bindings.js";
 export * from "./pqc-transition-guard.js";
 export * from "./handoff-profile.js";
 export * from "./two-level-verdict.js";
+export * from "./evidence-binding.js";

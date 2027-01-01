@@ -311,3 +311,22 @@ the enforcement decision are reported apart. Detail: [`TWO-LEVEL-VERDICT.md`](TW
 | A recorded reason is a claim the evidence can contradict: `checkReasonSupport` → `REASON_SUPPORTED` / `REASON_NOT_SUPPORTED` / `REASON_NOT_EVALUABLE`; `reason_rules` is the fixture's own reason list (`all` / `any` claims over evidence fields) | `checkReasonSupport` | reason-support rows, incl. `F-original-reason-supported`, `TA-original-reason-supported` |
 | Lei negative control: `F` and `T-A` are both `indeterminate`; swapping their `no_reliance_reason` values keeps the decision `indeterminate` and fails both records (`REASON_NOT_SUPPORTED`, `record_valid: false`) | `evaluateTwoLevelVerdict` | `F-swapped-reason-not-supported`, `TA-swapped-reason-not-supported` |
 | `record_valid` requires a bare verdict and a supported recorded reason; the decision is unaffected by reason support | `evaluateTwoLevelVerdict` | reason-support rows |
+
+## pqaudit evidence binding — `src/evidence-binding.js`, `schemas/evidence-binding.v1.schema.json`
+
+Source: comparison with pqaudit 1.1.0 CBOM / SARIF output (`techwithshadab/pqaudit`
+PR #70, 2027-01-01/02). CBOM `evidence.occurrences` names location / line /
+source but not the digest of the scanned bytes, the rule set digest, the tool
+revision or the scanned revision; this module is the reference implementation
+of that proposed addition. Detail: [`EVIDENCE-BINDING.md`](EVIDENCE-BINDING.md).
+
+| Rule | Code | Vector |
+|---|---|---|
+| Covered bytes: lines `lineStart`..`lineEnd` (1-based inclusive) joined with `\n` plus one trailing `\n`; CRLF normalized to LF; a trailing newline at EOF adds no line | `lineRangeDigest` | normalization example, `crlf-source-normalizes-to-lf`, `no-trailing-newline-source` |
+| `path` is a POSIX relative path (no leading `/`, no `.` / `..` segment, no backslash, no drive letter) | `isPosixRelativePath` | `input-path-absolute`, `input-path-traversal` |
+| Exact bytes and pinned rule-set digest and tool revision → `BOUND` | `gradeEvidenceOccurrence` | `bound-lines-1-2`, `bound-single-line-3-3` |
+| One byte changed in the covered range → `DIGEST_MISMATCH` (`range_digest_mismatch`) | `gradeEvidenceOccurrence` | `one-byte-tamper-line-2` |
+| Line range outside the source → `RANGE_OUT_OF_BOUNDS` (`line_start_past_eof` / `line_end_past_eof`) | `gradeEvidenceOccurrence` | `range-end-past-eof`, `range-start-past-eof` |
+| `ruleSetDigest` or `toolRevision` missing, no pin supplied, or unequal to the pin → `RULE_REVISION_UNPINNED` | `gradeEvidenceOccurrence` | `rule-set-digest-missing`, `tool-revision-missing`, `rule-set-digest-not-pinned`, `tool-revision-not-pinned`, `no-pin-supplied` |
+| Insufficient or malformed input → `NOT_EVALUABLE`; only `BOUND` has `bound: true` | `gradeEvidenceOccurrence` | `pin-incomplete`, `input-range-zero-start`, `input-sha-malformed`, `input-source-unavailable`, `input-source-path-mismatch` |
+| Rule set digest = sha256 of the canonical rule-set JSON (sorted keys, `undefined` dropped) | `digestRuleSet` | `digestRuleSet` test |
