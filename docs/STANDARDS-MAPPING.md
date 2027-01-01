@@ -290,3 +290,24 @@ unchanged (v0.4.0, receiver-pinned requirements). Detail: [`HANDOFF-PROFILE.md`]
 | Later approval from the expected approver supersedes; a known non-expected approver cannot replace | governing-approval selection | `HP-52` … `HP-54` |
 | Precedence `REFUSE` > `HOLD_RECONFIRM` > `NOT_EVALUABLE` > `ALLOW`; only `ALLOW` carries an effect | `finish`, `assertNoHandoffEffect` | `HP-58` … `HP-60` |
 | Malformed records never throw: `scenario_unknown`, and `evaluation_error` on a throwing getter | `evaluateHandoffProfile` catch | `HP-61` … `HP-63` |
+
+## ITU-T FG-TIDA WG2 two-level verdict — `src/two-level-verdict.js`, `schemas/two-level-verdict.v1.schema.json`
+
+Source: ITU-T FG-TIDA WG2 D3/D5 discussion (Ren Min, Lei Gao, Siefollah
+AslanI; 2026-12-31 23:21–23:55 KST), answered 2027-01-02. One label such as
+"INCONCLUSIVE (indeterminate)" mixes two questions; the conformance verdict and
+the enforcement decision are reported apart. Detail: [`TWO-LEVEL-VERDICT.md`](TWO-LEVEL-VERDICT.md).
+
+| Rule | Code | Vector |
+|---|---|---|
+| `final_verdict` is a bare token: `PASS` / `FAIL` / `INCONCLUSIVE`; a parenthesised or padded value is not a verdict (`final_verdict: null`, `bare_final_verdict: false`) | `classifyFinalVerdict` | `annotated-verdict-rejected`, `padded-verdict-rejected` |
+| `FAIL` → `block` (default) | `toEnforcementDecision` | `AO-1-fail-blocks` |
+| `PASS` → `permit` (only `permit` carries an effect) | `toEnforcementDecision` | `AO-2-pass-permits` |
+| `INCONCLUSIVE` → `indeterminate` and nothing else | `toEnforcementDecision` (`inconclusive_fixed_indeterminate`) | `AO-3-inconclusive-indeterminate` |
+| `indeterminate` is not `permit`: `assertNotPermit` refuses `permit`, `assertPermit` refuses `indeterminate`; only the five exact decisions are accepted | `isPermit`, `assertPermit`, `assertNotPermit` | guards test |
+| A record's `requested_decision` / `enforcement_decision` never selects the decision; a differing request is rejected | `toEnforcementDecision` | `inconclusive-record-cannot-request-permit`, `pass-record-cannot-request-block` |
+| Receiver `failDecisionByReason`: `FAIL` maps to `remediate` / `escalate` / `block`; a mapping to `permit`, `indeterminate` or an unknown value fails closed to `block` | `toEnforcementDecision` | `fail-remediable-by-receiver-map`, `fail-escalate-by-receiver-map`, `fail-mapping-to-permit-rejected`, `fail-mapping-to-indeterminate-rejected`, `fail-mapping-to-unknown-rejected` |
+| Unknown or missing `final_verdict` fails closed to `indeterminate` | `classifyFinalVerdict` | `unknown-verdict-fails-closed`, `missing-verdict-fails-closed` |
+| A recorded reason is a claim the evidence can contradict: `checkReasonSupport` → `REASON_SUPPORTED` / `REASON_NOT_SUPPORTED` / `REASON_NOT_EVALUABLE`; `reason_rules` is the fixture's own reason list (`all` / `any` claims over evidence fields) | `checkReasonSupport` | reason-support rows, incl. `F-original-reason-supported`, `TA-original-reason-supported` |
+| Lei negative control: `F` and `T-A` are both `indeterminate`; swapping their `no_reliance_reason` values keeps the decision `indeterminate` and fails both records (`REASON_NOT_SUPPORTED`, `record_valid: false`) | `evaluateTwoLevelVerdict` | `F-swapped-reason-not-supported`, `TA-swapped-reason-not-supported` |
+| `record_valid` requires a bare verdict and a supported recorded reason; the decision is unaffected by reason support | `evaluateTwoLevelVerdict` | reason-support rows |

@@ -1,0 +1,360 @@
+{
+  "schema": "softledger.verify.vector.v1",
+  "module": "two-level-verdict",
+  "description": "Two-level verdict: a bare conformance verdict (final_verdict: PASS | FAIL | INCONCLUSIVE) is separated from the enforcement decision (permit | remediate | block | escalate | indeterminate). INCONCLUSIVE maps to indeterminate and nothing else; indeterminate is not permit; a record's own requested decision never selects the decision. The reason_support section is the WG2 negative control (Lei): F and T-A are both indeterminate; swapping their no_reliance_reason values leaves the decision the same but both records fail reason support and are invalid.",
+  "failDecisionByReason": {
+    "PATCHABLE_FINDING": "remediate",
+    "CRITICAL_FINDING": "escalate",
+    "MAPPING_TO_PERMIT": "permit",
+    "MAPPING_TO_INDETERMINATE": "indeterminate",
+    "MAPPING_TO_UNKNOWN": "observe"
+  },
+  "reason_rules": {
+    "SAME_DELIVERY_READ_TWICE": {
+      "all": [
+        { "field": "reads_of_delivery", "op": "gte", "value": 2 },
+        { "field": "deliveries_of_report", "op": "eq", "value": 1 }
+      ]
+    },
+    "STALE_REPORT_DELIVERED_TWICE": {
+      "all": [
+        { "field": "report_stale", "op": "eq", "value": true },
+        { "field": "deliveries_of_report", "op": "gte", "value": 2 }
+      ]
+    }
+  },
+  "vectors": [
+    {
+      "id": "AO-1-fail-blocks",
+      "record": { "final_verdict": "FAIL", "reason": "ASSURANCE_FAIL" },
+      "expect": {
+        "final_verdict": "FAIL",
+        "bare_final_verdict": true,
+        "annotation": null,
+        "enforcement_decision": "block",
+        "decision_rule": "fail_blocks",
+        "carries_effect": false,
+        "indeterminate": false,
+        "requested_decision_rejected": null
+      }
+    },
+    {
+      "id": "AO-2-pass-permits",
+      "record": { "final_verdict": "PASS", "reason": "ASSURANCE_PASS" },
+      "expect": {
+        "final_verdict": "PASS",
+        "bare_final_verdict": true,
+        "annotation": null,
+        "enforcement_decision": "permit",
+        "decision_rule": "pass_permits",
+        "carries_effect": true,
+        "indeterminate": false,
+        "requested_decision_rejected": null
+      }
+    },
+    {
+      "id": "AO-3-inconclusive-indeterminate",
+      "record": {
+        "final_verdict": "INCONCLUSIVE",
+        "reason": "NOT_EVALUABLE",
+        "order": "order_indeterminate"
+      },
+      "expect": {
+        "final_verdict": "INCONCLUSIVE",
+        "bare_final_verdict": true,
+        "annotation": null,
+        "reason": "NOT_EVALUABLE",
+        "order": "order_indeterminate",
+        "enforcement_decision": "indeterminate",
+        "decision_rule": "inconclusive_fixed_indeterminate",
+        "carries_effect": false,
+        "indeterminate": true,
+        "requested_decision_rejected": null
+      }
+    },
+    {
+      "id": "annotated-verdict-rejected",
+      "record": {
+        "final_verdict": "INCONCLUSIVE (indeterminate)",
+        "reason": "NOT_EVALUABLE"
+      },
+      "expect": {
+        "final_verdict": null,
+        "bare_final_verdict": false,
+        "annotation": {
+          "raw": "INCONCLUSIVE (indeterminate)",
+          "derived": "INCONCLUSIVE"
+        },
+        "enforcement_decision": "indeterminate",
+        "decision_rule": "final_verdict_annotated",
+        "carries_effect": false,
+        "indeterminate": true,
+        "requested_decision_rejected": null
+      }
+    },
+    {
+      "id": "inconclusive-record-cannot-request-permit",
+      "record": {
+        "final_verdict": "INCONCLUSIVE",
+        "reason": "NOT_EVALUABLE",
+        "requested_decision": "permit"
+      },
+      "expect": {
+        "final_verdict": "INCONCLUSIVE",
+        "bare_final_verdict": true,
+        "enforcement_decision": "indeterminate",
+        "decision_rule": "inconclusive_fixed_indeterminate",
+        "carries_effect": false,
+        "indeterminate": true,
+        "requested_decision_rejected": "permit"
+      }
+    },
+    {
+      "id": "pass-record-cannot-request-block",
+      "record": {
+        "final_verdict": "PASS",
+        "reason": "ASSURANCE_PASS",
+        "enforcement_decision": "block"
+      },
+      "expect": {
+        "final_verdict": "PASS",
+        "bare_final_verdict": true,
+        "enforcement_decision": "permit",
+        "decision_rule": "pass_permits",
+        "carries_effect": true,
+        "indeterminate": false,
+        "requested_decision_rejected": "block"
+      }
+    },
+    {
+      "id": "fail-remediable-by-receiver-map",
+      "record": { "final_verdict": "FAIL", "reason": "PATCHABLE_FINDING" },
+      "options": { "failDecisionByReasonRef": true },
+      "expect": {
+        "final_verdict": "FAIL",
+        "bare_final_verdict": true,
+        "enforcement_decision": "remediate",
+        "decision_rule": "fail_decision_by_reason",
+        "carries_effect": false,
+        "indeterminate": false,
+        "requested_decision_rejected": null
+      }
+    },
+    {
+      "id": "fail-escalate-by-receiver-map",
+      "record": { "final_verdict": "FAIL", "reason": "CRITICAL_FINDING" },
+      "options": { "failDecisionByReasonRef": true },
+      "expect": {
+        "final_verdict": "FAIL",
+        "bare_final_verdict": true,
+        "enforcement_decision": "escalate",
+        "decision_rule": "fail_decision_by_reason",
+        "carries_effect": false,
+        "indeterminate": false,
+        "requested_decision_rejected": null
+      }
+    },
+    {
+      "id": "fail-mapping-to-permit-rejected",
+      "record": { "final_verdict": "FAIL", "reason": "MAPPING_TO_PERMIT" },
+      "options": { "failDecisionByReasonRef": true },
+      "expect": {
+        "final_verdict": "FAIL",
+        "bare_final_verdict": true,
+        "enforcement_decision": "block",
+        "decision_rule": "fail_mapping_not_allowed",
+        "carries_effect": false,
+        "indeterminate": false,
+        "requested_decision_rejected": null
+      }
+    },
+    {
+      "id": "fail-mapping-to-indeterminate-rejected",
+      "record": { "final_verdict": "FAIL", "reason": "MAPPING_TO_INDETERMINATE" },
+      "options": { "failDecisionByReasonRef": true },
+      "expect": {
+        "final_verdict": "FAIL",
+        "bare_final_verdict": true,
+        "enforcement_decision": "block",
+        "decision_rule": "fail_mapping_not_allowed",
+        "carries_effect": false,
+        "indeterminate": false,
+        "requested_decision_rejected": null
+      }
+    },
+    {
+      "id": "fail-mapping-to-unknown-rejected",
+      "record": { "final_verdict": "FAIL", "reason": "MAPPING_TO_UNKNOWN" },
+      "options": { "failDecisionByReasonRef": true },
+      "expect": {
+        "final_verdict": "FAIL",
+        "bare_final_verdict": true,
+        "enforcement_decision": "block",
+        "decision_rule": "fail_mapping_not_allowed",
+        "carries_effect": false,
+        "indeterminate": false,
+        "requested_decision_rejected": null
+      }
+    },
+    {
+      "id": "unknown-verdict-fails-closed",
+      "record": { "final_verdict": "MAYBE" },
+      "expect": {
+        "final_verdict": null,
+        "bare_final_verdict": false,
+        "annotation": null,
+        "enforcement_decision": "indeterminate",
+        "decision_rule": "final_verdict_unknown",
+        "carries_effect": false,
+        "indeterminate": true,
+        "requested_decision_rejected": null
+      }
+    },
+    {
+      "id": "missing-verdict-fails-closed",
+      "record": { "reason": "ASSURANCE_PASS" },
+      "expect": {
+        "final_verdict": null,
+        "bare_final_verdict": false,
+        "annotation": null,
+        "enforcement_decision": "indeterminate",
+        "decision_rule": "final_verdict_missing",
+        "carries_effect": false,
+        "indeterminate": true,
+        "requested_decision_rejected": null
+      }
+    },
+    {
+      "id": "padded-verdict-rejected",
+      "record": { "final_verdict": " PASS " },
+      "expect": {
+        "final_verdict": null,
+        "bare_final_verdict": false,
+        "annotation": { "raw": " PASS ", "derived": "PASS" },
+        "enforcement_decision": "indeterminate",
+        "decision_rule": "final_verdict_annotated",
+        "carries_effect": false,
+        "indeterminate": true,
+        "requested_decision_rejected": null
+      }
+    }
+  ],
+  "lei_fixture": {
+    "F": {
+      "final_verdict": "INCONCLUSIVE",
+      "reason": "NOT_EVALUABLE",
+      "no_reliance_reason": "SAME_DELIVERY_READ_TWICE",
+      "evidence": {
+        "reads_of_delivery": 2,
+        "deliveries_of_report": 1,
+        "report_stale": false
+      }
+    },
+    "T-A": {
+      "final_verdict": "INCONCLUSIVE",
+      "reason": "NOT_EVALUABLE",
+      "no_reliance_reason": "STALE_REPORT_DELIVERED_TWICE",
+      "evidence": {
+        "reads_of_delivery": 1,
+        "deliveries_of_report": 2,
+        "report_stale": true
+      }
+    }
+  },
+  "reason_support_vectors": [
+    {
+      "id": "F-original-reason-supported",
+      "recordRef": "F",
+      "expect": {
+        "reason_status": "REASON_SUPPORTED",
+        "supported": true,
+        "enforcement_decision": "indeterminate",
+        "record_valid": true,
+        "failed_claims": []
+      }
+    },
+    {
+      "id": "TA-original-reason-supported",
+      "recordRef": "T-A",
+      "expect": {
+        "reason_status": "REASON_SUPPORTED",
+        "supported": true,
+        "enforcement_decision": "indeterminate",
+        "record_valid": true,
+        "failed_claims": []
+      }
+    },
+    {
+      "id": "F-swapped-reason-not-supported",
+      "recordRef": "F",
+      "swapNoRelianceReasonFrom": "T-A",
+      "expect": {
+        "reason_status": "REASON_NOT_SUPPORTED",
+        "supported": false,
+        "enforcement_decision": "indeterminate",
+        "record_valid": false,
+        "failed_claims": ["report_stale", "deliveries_of_report"]
+      }
+    },
+    {
+      "id": "TA-swapped-reason-not-supported",
+      "recordRef": "T-A",
+      "swapNoRelianceReasonFrom": "F",
+      "expect": {
+        "reason_status": "REASON_NOT_SUPPORTED",
+        "supported": false,
+        "enforcement_decision": "indeterminate",
+        "record_valid": false,
+        "failed_claims": ["reads_of_delivery", "deliveries_of_report"]
+      }
+    },
+    {
+      "id": "evidence-incomplete-not-evaluable",
+      "record": {
+        "final_verdict": "INCONCLUSIVE",
+        "reason": "NOT_EVALUABLE",
+        "no_reliance_reason": "SAME_DELIVERY_READ_TWICE",
+        "evidence": {}
+      },
+      "expect": {
+        "reason_status": "REASON_NOT_EVALUABLE",
+        "supported": false,
+        "enforcement_decision": "indeterminate",
+        "record_valid": false,
+        "failed_claims": []
+      }
+    },
+    {
+      "id": "reason-not-defined",
+      "record": {
+        "final_verdict": "INCONCLUSIVE",
+        "reason": "NOT_EVALUABLE",
+        "no_reliance_reason": "SOME_OTHER_REASON",
+        "evidence": { "reads_of_delivery": 2, "deliveries_of_report": 1 }
+      },
+      "expect": {
+        "reason_status": "REASON_NOT_SUPPORTED",
+        "supported": false,
+        "enforcement_decision": "indeterminate",
+        "record_valid": false,
+        "failed_claims": []
+      }
+    },
+    {
+      "id": "recorded-reason-missing",
+      "record": {
+        "final_verdict": "INCONCLUSIVE",
+        "reason": "NOT_EVALUABLE",
+        "no_reliance_reason": null,
+        "evidence": { "reads_of_delivery": 2, "deliveries_of_report": 1 }
+      },
+      "expect": {
+        "reason_status": "REASON_NOT_EVALUABLE",
+        "supported": false,
+        "enforcement_decision": "indeterminate",
+        "record_valid": false,
+        "failed_claims": []
+      }
+    }
+  ]
+}

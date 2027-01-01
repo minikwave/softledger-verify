@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://softledger-verify.local/schemas/two-level-verdict.v1.schema.json",
+  "title": "Two-level verdict v1",
+  "description": "Output of toEnforcementDecision. The conformance verdict (final_verdict: PASS | FAIL | INCONCLUSIVE, bare, no parenthesised gloss) is reported beside the enforcement decision (permit | remediate | block | escalate | indeterminate). INCONCLUSIVE maps to indeterminate and nothing else; indeterminate is not permit and only permit carries an effect; a record's own requested decision is rejected.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "final_verdict",
+    "bare_final_verdict",
+    "annotation",
+    "reason",
+    "order",
+    "enforcement_decision",
+    "decision_rule",
+    "carries_effect",
+    "indeterminate",
+    "requested_decision_rejected"
+  ],
+  "properties": {
+    "schema": { "const": "softledger-verify.two-level-verdict.v1" },
+    "final_verdict": {
+      "enum": ["PASS", "FAIL", "INCONCLUSIVE", null]
+    },
+    "bare_final_verdict": { "type": "boolean" },
+    "annotation": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["raw", "derived"],
+      "properties": {
+        "raw": { "type": "string" },
+        "derived": { "enum": ["PASS", "FAIL", "INCONCLUSIVE", null] }
+      }
+    },
+    "reason": { "type": ["string", "null"] },
+    "order": { "type": ["string", "null"] },
+    "enforcement_decision": {
+      "enum": ["permit", "remediate", "block", "escalate", "indeterminate"]
+    },
+    "decision_rule": {
+      "enum": [
+        "pass_permits",
+        "fail_blocks",
+        "fail_decision_by_reason",
+        "fail_mapping_not_allowed",
+        "inconclusive_fixed_indeterminate",
+        "final_verdict_annotated",
+        "final_verdict_unknown",
+        "final_verdict_missing"
+      ]
+    },
+    "carries_effect": { "type": "boolean" },
+    "indeterminate": { "type": "boolean" },
+    "requested_decision_rejected": { "type": ["string", "null"] }
+  }
+}

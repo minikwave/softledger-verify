@@ -49,6 +49,7 @@ an RPC URL or customer data.
 | WIMSE field_bindings | `@softledgers/verify/wimse-field-bindings` | Declarative `field_bindings` as RFC 6901 JSON Pointers: closed argument surface, `null` vs absent, whitespace-only strings, prototype traversal, fixed reason precedence, and `uses_remaining` (a new attempt does not create a new use) |
 | NIST PQC transition guard | `@softledgers/verify/pqc-transition-guard` | Transition dates from NIST CSRC (EC under 384 bits deprecated 2026-12-30, disallowed after 2027-12-31), ML-DSA parameter-set pins (`ML-DSA-44` published WD vs `ML-DSA-65` editor's draft), JOSE composite `-07` removed algorithms, and per-hop algorithm visibility |
 | Handoff profile (v0.4.0) | `@softledgers/verify/handoff-profile` | The profile layer over the receiver verdict: `approver_id` missing (NOT_EVALUABLE) vs a different account (REFUSE), two-sided `required_fields` from a receiver-pinned table (record additions only; a narrowed list is `required_fields_narrowed`, provenance in `requirementTableSource` / `requirementTableDigest`), unknown `scenario` never throws, `change_recorded_at` vs `performed_at` order (same second needs a sequence), authority at dispatch under the receiver's `revocationPolicy` (default `strict` = `at_dispatch`; a record's own `revocation_policy` is ignored or refused), a proven `exact` clock required (`clock_basis_not_proven`), a conflicting unattributed later approval → `HOLD_RECONFIRM` (`conflicting_unattributed_approval`), and a closed shape reporting `unknown_field` |
+| Two-level verdict (v0.5.0-draft) | `@softledgers/verify/two-level-verdict` | Separates the bare conformance verdict (`final_verdict`: `PASS` / `FAIL` / `INCONCLUSIVE`, no parenthesised gloss) from the enforcement decision (`permit` / `remediate` / `block` / `escalate` / `indeterminate`): `INCONCLUSIVE` → `indeterminate` and nothing else, `indeterminate` is not `permit` (only `permit` carries an effect), a record cannot select its own decision, and `checkReasonSupport` rejects a recorded reason the record's evidence contradicts (the WG2 negative control) |
 
 Every module ships with JSON test vectors under `vectors/` and a JSON Schema
 under `schemas/` where a record shape is defined.
@@ -115,6 +116,14 @@ the policy; and the clock basis must be proven `exact` (omitted,
 Precedence `REFUSE` > `HOLD_RECONFIRM` > `NOT_EVALUABLE` > `ALLOW`; only
 `ALLOW` carries an effect. No v0.3.0 module changes behaviour; see
 [`docs/HANDOFF-PROFILE.md`](docs/HANDOFF-PROFILE.md).
+
+Version 0.5.0-draft adds one module. `two-level-verdict` separates the bare
+conformance verdict (`final_verdict`: `PASS` / `FAIL` / `INCONCLUSIVE`) from
+the enforcement decision (`permit` / `remediate` / `block` / `escalate` /
+`indeterminate`): `INCONCLUSIVE` maps to `indeterminate` and nothing else, an
+`indeterminate` decision is not `permit`, and a recorded reason must be backed
+by the record's own evidence (`checkReasonSupport`). No earlier
+module changes behaviour; see [`docs/TWO-LEVEL-VERDICT.md`](docs/TWO-LEVEL-VERDICT.md).
 
 Only the finality state machine is adapted from an existing SoftLedger Engine
 module (`finality.ts`). The four verification modules are new reference
@@ -485,6 +494,52 @@ receiver's (`options.scenarios`, `options.revocationPolicy`,
 `options.recordRevocationPolicy`); the record cannot weaken them. See
 [`docs/HANDOFF-PROFILE.md`](docs/HANDOFF-PROFILE.md).
 
+### Two-level verdict (v0.5.0-draft)
+
+```js
+import {
+  toEnforcementDecision,
+  checkReasonSupport,
+  assertNotPermit,
+} from "@softledgers/verify/two-level-verdict";
+
+const decision = toEnforcementDecision({
+  final_verdict: "INCONCLUSIVE",
+  reason: "NOT_EVALUABLE",
+  order: "order_indeterminate",
+});
+// decision.final_verdict === "INCONCLUSIVE"   (bare token, no "(indeterminate)")
+// decision.enforcement_decision === "indeterminate"
+// decision.carries_effect === false
+// decision.indeterminate === true
+
+assertNotPermit(decision.enforcement_decision); // true — indeterminate is not permit
+// assertPermit("indeterminate") throws "indeterminate is not permit"
+// "INCONCLUSIVE (indeterminate)" is not a verdict: bare_final_verdict === false, decision indeterminate
+// a record requested_decision: "permit" is rejected (requested_decision_rejected)
+// PASS → permit; FAIL → block (or remediate / escalate by receiver failDecisionByReason)
+
+const support = checkReasonSupport({
+  recorded_reason: "SAME_DELIVERY_READ_TWICE",
+  evidence: { reads_of_delivery: 2, deliveries_of_report: 1 },
+  reason_rules: {
+    SAME_DELIVERY_READ_TWICE: {
+      all: [
+        { field: "reads_of_delivery", op: "gte", value: 2 },
+        { field: "deliveries_of_report", op: "eq", value: 1 },
+      ],
+    },
+  },
+});
+// support.status === "REASON_SUPPORTED"
+// swapping F's and T-A's no_reliance_reason keeps both decisions indeterminate
+// but both records become REASON_NOT_SUPPORTED and record_valid === false
+```
+
+`evaluateTwoLevelVerdict(record, { reason_rules, failDecisionByReason })` runs
+both levels: the decision plus `reason_check` and `record_valid`. See
+[`docs/TWO-LEVEL-VERDICT.md`](docs/TWO-LEVEL-VERDICT.md).
+
 ### WIMSE field_bindings and uses_remaining
 
 ```js
@@ -631,6 +686,7 @@ canTransitionFinality("SETTLED", "FAILED");         // false
 | `vectors/wimse-field-bindings.v1.json` | 31 field_bindings KAT cases (proposal for draft-ezell-wimse-delegation-interop-profile-04) across 10 groups + 7 uses_remaining rows |
 | `vectors/pqc-transition-guard.v1.json` | 16 transition-date rows, 8 JOSE composite labels against -07, 3 algorithm-visibility chains |
 | `vectors/handoff-profile.v1.json` | 64 handoff profile rows: clean baseline (clock exact), approver_id missing / mismatch, required_fields on either or both sides, a narrowed record required_fields list, value mismatch, unknown scenario, closed shape and closed:false, change_recorded_at before / after / same-second without a sequence, authority at dispatch / at approval (receiver option) / same-second, conflicting unattributed approval and reconfirmation, precedence, malformed records |
+| `vectors/two-level-verdict.v1.json` | 14 verdict rows (AO-1 FAIL→block, AO-2 PASS→permit, AO-3 INCONCLUSIVE→indeterminate, annotated and padded verdicts rejected, record-requested decisions rejected, FAIL receiver mapping to remediate / escalate and invalid mappings to block, unknown/missing verdicts fail closed) + 7 reason-support rows including the Lei negative control (F / T-A originals supported, both swapped reasons `REASON_NOT_SUPPORTED` with the decision unchanged, incomplete evidence, undefined reason, missing recorded reason) |
 
 Vector provenance notes are inside each file. No key material or signature
 bytes are included.
@@ -682,6 +738,11 @@ The exact rule-to-code mapping is in
   profile layer: `approver_id`, receiver-pinned `required_fields` with table
   provenance, `scenario`, `change_recorded_at`, an exact `clock` and authority
   at dispatch.
+- ITU-T FG-TIDA WG2 D3/D5 discussion (2026-12-31 23:21–23:55 KST; answered
+  2027-01-02) — the two-level verdict: a bare `final_verdict` (`PASS` / `FAIL` /
+  `INCONCLUSIVE`) beside the five enforcement decisions (`permit`, `remediate`,
+  `block`, `escalate`, `indeterminate`), `indeterminate` is not `permit`, and a
+  recorded reason must be backed by the record's own evidence.
 
 ## Naming and license
 

@@ -71,10 +71,12 @@ test("no placeholder tokens remain in public package files", () => {
     "src/wimse-field-bindings.js",
     "src/pqc-transition-guard.js",
     "src/handoff-profile.js",
+    "src/two-level-verdict.js",
     "docs/PRIVATE-RETAINED.md",
     "docs/STANDARDS-MAPPING.md",
     "docs/PQC-TRANSITION-GUARD.md",
     "docs/HANDOFF-PROFILE.md",
+    "docs/TWO-LEVEL-VERDICT.md",
     "vectors/x402-settlement-reference.v1.json",
     "vectors/x402-payto-readiness.v1.json",
     "vectors/mpp-binding.v1.json",
@@ -90,6 +92,7 @@ test("no placeholder tokens remain in public package files", () => {
     "vectors/wimse-field-bindings.v1.json",
     "vectors/pqc-transition-guard.v1.json",
     "vectors/handoff-profile.v1.json",
+    "vectors/two-level-verdict.v1.json",
     "schemas/wimse-attempt-receipt.v1.schema.json",
     "schemas/x402-settlement-verdict.v1.schema.json",
     "schemas/mpp-binding-verdict.v1.schema.json",
@@ -98,6 +101,7 @@ test("no placeholder tokens remain in public package files", () => {
     "schemas/cross-chain-receipt.v1.schema.json",
     "schemas/wimse-receiver-verdict.v1.schema.json",
     "schemas/handoff-profile-verdict.v1.schema.json",
+    "schemas/two-level-verdict.v1.schema.json",
   ];
   for (const file of files) {
     assert.equal(placeholder.test(read(file)), false, file);
