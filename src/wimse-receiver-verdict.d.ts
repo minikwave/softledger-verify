@@ -1,3 +1,8 @@
+import type {
+  SignatureEvidenceInput,
+  SignatureEvidenceResult,
+} from "./signature-evidence.js";
+
 export const RECEIVER_VERDICT_SCHEMA: "softledger-verify.wimse-receiver-verdict.v1";
 
 export const RECEIVER_VERDICT: {
@@ -19,6 +24,7 @@ export const RECEIVER_REASON: {
   readonly SCOPE_VIOLATION: "SCOPE_VIOLATION";
   readonly POLICY_DENIED: "POLICY_DENIED";
   readonly EVIDENCE_STALE: "EVIDENCE_STALE";
+  readonly NOT_YET_VALID: "NOT_YET_VALID";
   readonly PROVENANCE_UNCONFIRMED: "PROVENANCE_UNCONFIRMED";
   readonly DELEGATION_CHAIN_INCOMPLETE: "DELEGATION_CHAIN_INCOMPLETE";
   readonly ALGORITHM_NOT_VISIBLE: "ALGORITHM_NOT_VISIBLE";
@@ -35,6 +41,7 @@ export type ReceiverReason = (typeof RECEIVER_REASON)[keyof typeof RECEIVER_REAS
 export const FRESHNESS: {
   readonly FRESH: "FRESH";
   readonly STALE: "STALE";
+  readonly NOT_YET_VALID: "NOT_YET_VALID";
   readonly UNKNOWN: "UNKNOWN";
 };
 
@@ -53,14 +60,22 @@ export type ReceiverVerdictInput = {
   provenance?: string;
   delegation?: { chainComplete?: boolean; hops?: DelegationHop[] };
   signature?: "VALID" | "INVALID" | "UNKNOWN" | null;
+  signatureEvidence?: SignatureEvidenceInput | SignatureEvidenceResult | null;
   identity?: "MATCH" | "MISMATCH" | "UNKNOWN" | null;
   scope?: "SATISFIED" | "VIOLATED" | "UNKNOWN" | null;
   policy?: "PERMITTED" | "DENIED" | "UNKNOWN" | null;
   freshness?:
     | "FRESH"
     | "STALE"
+    | "NOT_YET_VALID"
     | "UNKNOWN"
-    | { evaluatedAt?: string; validUntil?: string; state?: string }
+    | {
+        evaluatedAt?: string;
+        validUntil?: string;
+        validFrom?: string;
+        notBefore?: string;
+        state?: string;
+      }
     | null;
 };
 
@@ -80,6 +95,7 @@ export type ReceiverVerdictResult = {
   algorithmsVisible: boolean;
   hopAlgorithms: Array<string | null>;
   signature: "VALID" | "INVALID" | "UNKNOWN";
+  signatureEvidence: SignatureEvidenceResult | null;
   identity: "MATCH" | "MISMATCH" | "UNKNOWN";
   scope: "SATISFIED" | "VIOLATED" | "UNKNOWN";
   policy: "PERMITTED" | "DENIED" | "UNKNOWN";
@@ -89,6 +105,8 @@ export type ReceiverVerdictResult = {
 export function freshnessState(input: {
   evaluatedAt?: string;
   validUntil?: string;
+  validFrom?: string;
+  notBefore?: string;
 }): Freshness;
 
 export function evaluateReceiverVerdict(input?: ReceiverVerdictInput): ReceiverVerdictResult;

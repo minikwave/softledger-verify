@@ -1,0 +1,830 @@
+{
+  "schema": "softledger-verify.wimse-receiver-verdict-v05-vector.v1",
+  "module": "wimse-receiver-verdict",
+  "description": "Additive v0.5.0-draft rows for wimse-receiver-verdict: the not-yet-valid freshness boundary (validFrom / notBefore -> NOT_YET_VALID, NOT_EVALUABLE) and the optional signatureEvidence grading (raw evidence or a re-graded result; conflicts fail closed). The 24 original v0.4.0 rows in vectors/wimse-receiver-verdict.v1.json are unchanged.",
+  "source": {
+    "standard": "Verifiable Abstention receipt draft v3.1.0-draft (2027-01-01): ATTESTATION_NOT_YET_VALID boundary and the signature-evidence rules shared with src/signature-evidence.js",
+    "provenance": "Synthetic fixtures; the signatures are the SE-01 / SE-04 / SE-05 / SE-06 / SE-08 rows of vectors/signature-evidence.v1.json. No private key material."
+  },
+  "semantics": {
+    "freshnessWindow": "[validFrom or notBefore, validUntil); evaluatedAt < start -> NOT_YET_VALID -> NOT_EVALUABLE (reason NOT_YET_VALID, no effect); start >= end, a malformed boundary, or disagreeing validFrom/notBefore -> UNKNOWN -> FRESHNESS_UNKNOWN",
+    "signatureEvidence": "signatureEvidence (raw {digestHex, signatureHex, expectedSigner, role} or a gradeSignatureEvidence result) is graded by signature-evidence; VALID / INVALID / UNKNOWN map to signature. When signature and signatureEvidence are both supplied and disagree: INVALID refuses, any other conflict is UNKNOWN.",
+    "precedence": [
+      "REFUSE",
+      "STALE",
+      "NOT_EVALUABLE (including NOT_YET_VALID)",
+      "ALLOW"
+    ]
+  },
+  "vectors": [
+    {
+      "id": "NB-01-not-yet-valid",
+      "description": "evaluatedAt is one second before validFrom -> NOT_EVALUABLE NOT_YET_VALID, no effect",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validFrom": "2026-12-31T10:00:01Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "NOT_YET_VALID",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false,
+        "freshness": "NOT_YET_VALID",
+        "signature": "VALID"
+      }
+    },
+    {
+      "id": "NB-02-at-start-inclusive",
+      "description": "evaluatedAt equals validFrom -> the start boundary is inclusive, ALLOW",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validFrom": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "AUTHORIZED",
+        "effectCount": 1,
+        "askPerson": false,
+        "actionable": true,
+        "freshness": "FRESH",
+        "signature": "VALID"
+      }
+    },
+    {
+      "id": "NB-03-inside-window",
+      "description": "evaluatedAt inside [validFrom, validUntil) -> ALLOW",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:02:00Z",
+          "validFrom": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "AUTHORIZED",
+        "effectCount": 1,
+        "askPerson": false,
+        "actionable": true,
+        "freshness": "FRESH",
+        "signature": "VALID"
+      }
+    },
+    {
+      "id": "NB-04-notBefore-alias",
+      "description": "notBefore is the alias for validFrom; a future notBefore -> NOT_EVALUABLE NOT_YET_VALID",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "notBefore": "2026-12-31T10:00:01Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "NOT_YET_VALID",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false,
+        "freshness": "NOT_YET_VALID",
+        "signature": "VALID"
+      }
+    },
+    {
+      "id": "NB-05-end-still-exclusive",
+      "description": "evaluatedAt equals validUntil -> STALE (the end stays exclusive) even when validFrom is set",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:05:00Z",
+          "validFrom": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "STALE",
+        "reason": "EVIDENCE_STALE",
+        "effectCount": 0,
+        "askPerson": false,
+        "actionable": false,
+        "freshness": "STALE",
+        "signature": "VALID"
+      }
+    },
+    {
+      "id": "NB-06-validFrom-invalid",
+      "description": "An unparsable validFrom is not ignored -> NOT_EVALUABLE FRESHNESS_UNKNOWN",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validFrom": "not-a-date",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "FRESHNESS_UNKNOWN",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false,
+        "freshness": "UNKNOWN",
+        "signature": "VALID"
+      }
+    },
+    {
+      "id": "NB-07-window-inverted",
+      "description": "validFrom at or after validUntil is an empty window -> NOT_EVALUABLE FRESHNESS_UNKNOWN",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validFrom": "2026-12-31T10:06:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "FRESHNESS_UNKNOWN",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false,
+        "freshness": "UNKNOWN",
+        "signature": "VALID"
+      }
+    },
+    {
+      "id": "NB-08-window-empty",
+      "description": "validFrom equals validUntil -> NOT_EVALUABLE FRESHNESS_UNKNOWN",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T09:59:59Z",
+          "validFrom": "2026-12-31T10:05:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "FRESHNESS_UNKNOWN",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false,
+        "freshness": "UNKNOWN",
+        "signature": "VALID"
+      }
+    },
+    {
+      "id": "NB-09-validFrom-notBefore-conflict",
+      "description": "validFrom and notBefore disagree -> NOT_EVALUABLE FRESHNESS_UNKNOWN",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validFrom": "2026-12-31T10:00:00Z",
+          "notBefore": "2026-12-31T10:00:01Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "FRESHNESS_UNKNOWN",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false,
+        "freshness": "UNKNOWN",
+        "signature": "VALID"
+      }
+    },
+    {
+      "id": "NB-10-refuse-precedes-not-yet-valid",
+      "description": "A proven mismatch (invalid signature) refuses even when the evidence is not yet valid",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "INVALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validFrom": "2026-12-31T10:00:01Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        }
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "SIGNATURE_INVALID",
+        "effectCount": 0,
+        "askPerson": false,
+        "actionable": false,
+        "freshness": "NOT_YET_VALID",
+        "signature": "INVALID"
+      }
+    },
+    {
+      "id": "NB-11-string-freshness-not-yet-valid",
+      "description": "The string form freshness: NOT_YET_VALID is recognized -> NOT_EVALUABLE NOT_YET_VALID",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": "NOT_YET_VALID"
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "NOT_YET_VALID",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false,
+        "freshness": "NOT_YET_VALID",
+        "signature": "VALID"
+      }
+    },
+    {
+      "id": "SB-01-valid-signature-evidence",
+      "description": "signatureEvidence graded from raw evidence (low-s, signer matches) replaces the signature assertion -> ALLOW",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        },
+        "signatureEvidence": {
+          "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+          "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c40577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a01",
+          "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+        }
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "AUTHORIZED",
+        "effectCount": 1,
+        "askPerson": false,
+        "actionable": true,
+        "freshness": "FRESH",
+        "signature": "VALID"
+      }
+    },
+    {
+      "id": "SB-02-high-s-signature-evidence",
+      "description": "High-s signature evidence -> signature INVALID -> REFUSE SIGNATURE_INVALID",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        },
+        "signatureEvidence": {
+          "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+          "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c4fa88d6ab9c8ba1dbe63ed732a5c5257456124e19c5ad3a612bdd7f5c9551edd700",
+          "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+        }
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "SIGNATURE_INVALID",
+        "effectCount": 0,
+        "askPerson": false,
+        "actionable": false,
+        "freshness": "FRESH",
+        "signature": "INVALID"
+      }
+    },
+    {
+      "id": "SB-03-wrong-signer-signature-evidence",
+      "description": "Signature by another key -> signature INVALID -> REFUSE SIGNATURE_INVALID",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        },
+        "signatureEvidence": {
+          "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+          "signatureHex": "0x182d1edb3a343a9832431848aa1567f09e9990ce2cf841da0df3c92a2ddf9ef021a8c0e48f5fda508a0a851fc692ceacfe762084289b4b72a6626f58f124c6d501",
+          "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+        }
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "SIGNATURE_INVALID",
+        "effectCount": 0,
+        "askPerson": false,
+        "actionable": false,
+        "freshness": "FRESH",
+        "signature": "INVALID"
+      }
+    },
+    {
+      "id": "SB-04-unknown-signature-evidence",
+      "description": "Malformed digest in the evidence -> UNKNOWN -> signature UNKNOWN -> NOT_EVALUABLE SIGNATURE_UNKNOWN",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        },
+        "signatureEvidence": {
+          "digestHex": "0x1234",
+          "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c40577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a01",
+          "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "SIGNATURE_UNKNOWN",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false,
+        "freshness": "FRESH",
+        "signature": "UNKNOWN"
+      }
+    },
+    {
+      "id": "SB-05-valid-assertion-invalid-evidence",
+      "description": "Caller asserts signature VALID but the evidence is INVALID -> conflict fails closed to REFUSE",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        },
+        "signatureEvidence": {
+          "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+          "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c4fa88d6ab9c8ba1dbe63ed732a5c5257456124e19c5ad3a612bdd7f5c9551edd700",
+          "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+        }
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "SIGNATURE_INVALID",
+        "effectCount": 0,
+        "askPerson": false,
+        "actionable": false,
+        "freshness": "FRESH",
+        "signature": "INVALID"
+      }
+    },
+    {
+      "id": "SB-06-invalid-assertion-valid-evidence",
+      "description": "Caller asserts signature INVALID while the evidence is VALID -> conflict fails closed to REFUSE",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "INVALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        },
+        "signatureEvidence": {
+          "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+          "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c40577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a01",
+          "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+        }
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "SIGNATURE_INVALID",
+        "effectCount": 0,
+        "askPerson": false,
+        "actionable": false,
+        "freshness": "FRESH",
+        "signature": "INVALID"
+      }
+    },
+    {
+      "id": "SB-07-valid-assertion-unknown-evidence",
+      "description": "Caller asserts signature VALID while the evidence is UNKNOWN -> conflict fails closed to NOT_EVALUABLE",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "signature": "VALID",
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        },
+        "signatureEvidence": {
+          "digestHex": "0x1234",
+          "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c40577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a01",
+          "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+        }
+      },
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "SIGNATURE_UNKNOWN",
+        "effectCount": 0,
+        "askPerson": true,
+        "actionable": false,
+        "freshness": "FRESH",
+        "signature": "UNKNOWN"
+      }
+    },
+    {
+      "id": "SB-08-pregraded-result-regraded",
+      "description": "A gradeSignatureEvidence result passed as signatureEvidence is re-graded from its recorded fields -> ALLOW",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        },
+        "signatureEvidence": {
+          "schema": "softledger-verify.signature-evidence.v1",
+          "status": "VALID",
+          "valid": true,
+          "reason": null,
+          "reasons": [],
+          "ercLabel": null,
+          "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+          "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c40577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a01",
+          "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723",
+          "recoveredAddress": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723",
+          "signerMatched": true,
+          "lowS": true,
+          "signatureBytes": 65,
+          "role": "receipt"
+        }
+      },
+      "expect": {
+        "verdict": "ALLOW",
+        "reason": "AUTHORIZED",
+        "effectCount": 1,
+        "askPerson": false,
+        "actionable": true,
+        "freshness": "FRESH",
+        "signature": "VALID"
+      }
+    },
+    {
+      "id": "SB-09-forged-claimed-valid",
+      "description": "A graded object claiming VALID over high-s fields is re-graded -> INVALID -> REFUSE (a claimed status is never trusted)",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        },
+        "signatureEvidence": {
+          "schema": "softledger-verify.signature-evidence.v1",
+          "status": "VALID",
+          "valid": true,
+          "reason": null,
+          "reasons": [],
+          "ercLabel": null,
+          "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+          "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c4fa88d6ab9c8ba1dbe63ed732a5c5257456124e19c5ad3a612bdd7f5c9551edd700",
+          "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723",
+          "recoveredAddress": null,
+          "signerMatched": null,
+          "lowS": false,
+          "signatureBytes": 65,
+          "role": "receipt"
+        }
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "SIGNATURE_INVALID",
+        "effectCount": 0,
+        "askPerson": false,
+        "actionable": false,
+        "freshness": "FRESH",
+        "signature": "INVALID"
+      }
+    },
+    {
+      "id": "SB-10-attestation-high-s-evidence",
+      "description": "Attestation-role high-s evidence keeps the ATTESTATION_SIGNATURE_INVALID label -> REFUSE SIGNATURE_INVALID",
+      "input": {
+        "securityContext": {
+          "provenance": "VERIFIED"
+        },
+        "delegation": {
+          "chainComplete": true,
+          "hops": [
+            {
+              "algorithm": "ML-DSA-65",
+              "signatureValid": true
+            }
+          ]
+        },
+        "identity": "MATCH",
+        "scope": "SATISFIED",
+        "policy": "PERMITTED",
+        "freshness": {
+          "evaluatedAt": "2026-12-31T10:00:00Z",
+          "validUntil": "2026-12-31T10:05:00Z"
+        },
+        "signatureEvidence": {
+          "digestHex": "0xf96d66d0b086aea3d1889ba014f744ea55adad041033b49d0e1813f9f9fcd0e4",
+          "signatureHex": "0x05b01a06d7096215ef5b7d9525734a8f0ec235559125e7cbb70608021046d08df2afa96d64d547985963c1abfd36bdfb03f715b98cff3240063f05d0c708646601",
+          "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723",
+          "role": "attestation"
+        }
+      },
+      "expect": {
+        "verdict": "REFUSE",
+        "reason": "SIGNATURE_INVALID",
+        "effectCount": 0,
+        "askPerson": false,
+        "actionable": false,
+        "freshness": "FRESH",
+        "signature": "INVALID"
+      }
+    }
+  ]
+}

@@ -73,12 +73,14 @@ test("no placeholder tokens remain in public package files", () => {
     "src/handoff-profile.js",
     "src/two-level-verdict.js",
     "src/evidence-binding.js",
+    "src/signature-evidence.js",
     "docs/PRIVATE-RETAINED.md",
     "docs/STANDARDS-MAPPING.md",
     "docs/PQC-TRANSITION-GUARD.md",
     "docs/HANDOFF-PROFILE.md",
     "docs/TWO-LEVEL-VERDICT.md",
     "docs/EVIDENCE-BINDING.md",
+    "docs/SIGNATURE-EVIDENCE.md",
     "vectors/x402-settlement-reference.v1.json",
     "vectors/x402-payto-readiness.v1.json",
     "vectors/mpp-binding.v1.json",
@@ -96,6 +98,8 @@ test("no placeholder tokens remain in public package files", () => {
     "vectors/handoff-profile.v1.json",
     "vectors/two-level-verdict.v1.json",
     "vectors/evidence-binding.v1.json",
+    "vectors/signature-evidence.v1.json",
+    "vectors/wimse-receiver-verdict-v05.v1.json",
     "schemas/wimse-attempt-receipt.v1.schema.json",
     "schemas/x402-settlement-verdict.v1.schema.json",
     "schemas/mpp-binding-verdict.v1.schema.json",
@@ -106,6 +110,7 @@ test("no placeholder tokens remain in public package files", () => {
     "schemas/handoff-profile-verdict.v1.schema.json",
     "schemas/two-level-verdict.v1.schema.json",
     "schemas/evidence-binding.v1.schema.json",
+    "schemas/signature-evidence.v1.schema.json",
   ];
   for (const file of files) {
     assert.equal(placeholder.test(read(file)), false, file);

@@ -217,6 +217,8 @@ as a separate state, and adding not-evaluable / stale to the §3.4.5 audit list.
 | Precedence: REFUSE → STALE → NOT_EVALUABLE → ALLOW | phase order | `RV-21`, `RV-22`, `RV-23` |
 | The audit outcome vocabulary adds `STALE` and `NOT_EVALUABLE` beside `ALLOW` / `REFUSE` | `AUDIT_OUTCOMES`, `auditOutcome` | `test/wimse-receiver-verdict.test.mjs` |
 | Only `ALLOW` carries an effect; `assertNoEffect` refuses an effect on any other state | `effectCount`, `assertNoEffect` | `RV-01` … `RV-24` |
+| v0.5.0-draft: freshness window `[validFrom, validUntil)` (alias `notBefore`); `evaluatedAt < validFrom` → `NOT_YET_VALID` → `NOT_EVALUABLE` reason `NOT_YET_VALID`, no effect; start inclusive, end stays exclusive; malformed / inverted / empty / conflicting start → `FRESHNESS_UNKNOWN` | `freshnessState`, `normalizeFreshness` | `NB-01` … `NB-11` (receiver-v05) |
+| v0.5.0-draft: optional `signatureEvidence` (raw or graded result, re-graded from its fields) sets `signature`; when both `signature` and `signatureEvidence` are given and disagree, an invalid signature refuses and any other conflict is `SIGNATURE_UNKNOWN` | `resolveSignatureEvidence`, `evaluateReceiverVerdict` | `SB-01` … `SB-10` (receiver-v05) |
 
 ## WIMSE `field_bindings` and `uses_remaining` — `src/wimse-field-bindings.js`
 
@@ -330,3 +332,27 @@ of that proposed addition. Detail: [`EVIDENCE-BINDING.md`](EVIDENCE-BINDING.md).
 | `ruleSetDigest` or `toolRevision` missing, no pin supplied, or unequal to the pin → `RULE_REVISION_UNPINNED` | `gradeEvidenceOccurrence` | `rule-set-digest-missing`, `tool-revision-missing`, `rule-set-digest-not-pinned`, `tool-revision-not-pinned`, `no-pin-supplied` |
 | Insufficient or malformed input → `NOT_EVALUABLE`; only `BOUND` has `bound: true` | `gradeEvidenceOccurrence` | `pin-incomplete`, `input-range-zero-start`, `input-sha-malformed`, `input-source-unavailable`, `input-source-path-mismatch` |
 | Rule set digest = sha256 of the canonical rule-set JSON (sorted keys, `undefined` dropped) | `digestRuleSet` | `digestRuleSet` test |
+
+## Verifiable Abstention receipt draft v3.1.0 — `src/signature-evidence.js`, `schemas/signature-evidence.v1.schema.json`
+
+Source: the Verifiable Abstention and Evidence Binding receipt draft,
+`v3.1.0-draft` (2027-01-01). v3.1.0 added the signature rules and the error
+names `InvalidSignature`, `ATTESTATION_SIGNATURE_INVALID` and
+`ATTESTATION_NOT_YET_VALID` after four negative inputs (V42 wrong signer
+receipt, V43 high-s receipt, V44 wrong signer attestation, V45 high-s
+attestation) were accepted by a checker that looked only at signature length.
+"Length is not verification": low-s is a separate rule because the high-s form
+of a valid signature recovers to the same address (EIP-2). Detail:
+[`SIGNATURE-EVIDENCE.md`](SIGNATURE-EVIDENCE.md).
+
+| Rule | Code | Vector |
+|---|---|---|
+| 65-byte signature body (130 hex digits, optional `0x`, no whitespace); any other length or non-hex → `INVALID` `SIGNATURE_LENGTH` | `gradeSignatureEvidence` | `SE-10` … `SE-12` |
+| `r`, `s` in `[1, n - 1]`; zero or `>= n` → `INVALID` `SIGNATURE_ZERO_RS` | `gradeSignatureEvidence` | `SE-13` … `SE-16` |
+| Low-s (`s <= n / 2`); `s > n / 2` → `INVALID` `SIGNATURE_HIGH_S` (before recovery) | `gradeSignatureEvidence` | `SE-06`, `SE-08` |
+| `v` in `{0, 1, 27, 28}` (27/28 are the same id minus 27); otherwise `INVALID` `SIGNATURE_V_RANGE` | `gradeSignatureEvidence` | `SE-17`, `SE-18` |
+| Recovery `Q = r^-1 (s R − z G)`, `address = keccak256(X ‖ Y)[12..32)`; `r` not a curve x coordinate → `INVALID` `SIGNATURE_RECOVERY_FAILED` | `recoverAddressFromParts`, `keccak256` | `SE-19` |
+| Recovered address ≠ expected signer → `INVALID` `SIGNATURE_SIGNER_MISMATCH` (V42 / V44 shape) | `gradeSignatureEvidence` | `SE-05`, `SE-07`, `SE-09` |
+| Insufficient input (digest not 32 bytes, signer not 20 bytes, signature absent, unknown role, non-object) → `UNKNOWN`; only `VALID` has `valid: true` | `gradeSignatureEvidence` | `SE-20` … `SE-27` |
+| Error names: receipt `InvalidSignature`, attestation `ATTESTATION_SIGNATURE_INVALID` in `ercLabel` (INVALID only) | `SIGNATURE_ERROR_LABEL`, `ercLabel` | `SE-05` … `SE-19` |
+| `ATTESTATION_NOT_YET_VALID` window → receiver freshness `NOT_YET_VALID` → `NOT_EVALUABLE` | `freshnessState` (wimse-receiver-verdict) | `NB-01`, `NB-04` |
