@@ -12,6 +12,7 @@
  *   w3c-not-evaluable      conservative NOT_EVALUABLE authority-order verdict
  *   nti-revocation-promptness  nti.revocation.promptness/1 (ordering prerequisite, fail-closed)
  *   cfrg-mldsa-context     omitted vs explicit-empty context case identity
+ *   cfrg-hybrid-kems-04    concrete hybrid KEM -04 pin: label, C2PRI input order, key encoding
  *   softledger-finality    finality state machine (INDETERMINATE ≠ FAILED)
  *   block-snapshot         one verdict reads one {blockNumber, blockHash}, end-of-block N+1 anchor
  *   settlement-asset       officiality guard: only OFFICIAL can be settled
@@ -36,6 +37,7 @@ export * from "./wimse-attempt.js";
 export * from "./w3c-not-evaluable.js";
 export * from "./nti-revocation-promptness.js";
 export * from "./cfrg-mldsa-context.js";
+export * from "./cfrg-hybrid-kems-04.js";
 export * from "./softledger-finality.js";
 export * from "./block-snapshot.js";
 export * from "./settlement-asset.js";

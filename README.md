@@ -43,6 +43,7 @@ an RPC URL or customer data.
 | WIMSE attempt receipts | `@softledgers/verify/wimse-attempt` | `attemptId` idempotency, `unknown = HOLD_RECONCILE`, `withdrawn/expired = FINAL_DECLINE`, late re-presentation on the same record |
 | W3C NOT_EVALUABLE | `@softledgers/verify/w3c-not-evaluable` | Whether an authority order can be evaluated at all; conflicts fail closed with **no** choice |
 | CFRG ML-DSA context | `@softledgers/verify/cfrg-mldsa-context` | Omitted vs explicit-empty context as **different cases**; label vs implementation checks |
+| CFRG hybrid KEMs (-04) | `@softledgers/verify/cfrg-hybrid-kems-04` | Revision pin for `draft-irtf-cfrg-concrete-hybrid-kems-04` (expires 2027-01-07) and pure cross-checks of the three CG instances: combiner label (text/hex), `C2PRICombiner` input order `ss_PQ ‖ ss_T ‖ ct_T ‖ ek_T ‖ label`, and `(PQ, T)` key encoding (`ek = ek_PQ ‖ ek_T`, `dk = seed`, uncompressed SEC1 T element) over 30 Appendix B vectors |
 | SoftLedger finality | `@softledgers/verify/softledger-finality` | The finality state machine where `INDETERMINATE` is not `FAILED` |
 | Block snapshot | `@softledgers/verify/block-snapshot` | One verdict reads one `{blockNumber, blockHash, stateTime}`: mixed state time or block identity is `STATE_TIME_MISMATCH`, an untagged read is `STATE_TIME_UNPINNED`; a reorg becomes a preserved amendment. An end-of-block storage anchor is block N+1 with `txIndex` 0 and fails closed (`NEXT_BLOCK_UNAVAILABLE`) when N+1 is not available |
 | Settlement asset descriptor | `@softledgers/verify/settlement-asset` | Which asset settles a payment: only `officiality: "OFFICIAL"` can be settled; `TEST` and `UNOFFICIAL` are `SETTLEMENT_ASSET_UNAVAILABLE` (HOLD) |
@@ -744,6 +745,34 @@ assessSignatureLabel({
 // status === "REPORTED_ONLY", verified === false
 ```
 
+### CFRG hybrid KEMs (draft-04)
+
+```js
+import {
+  DRAFT_REVISION_PIN,
+  verifyRevisionPin,
+  checkCombinerLabel,
+  checkCombinerInputOrder,
+  checkKeyEncoding,
+  verifyVectorSet,
+} from "@softledgers/verify/cfrg-hybrid-kems-04";
+
+DRAFT_REVISION_PIN.document;  // "draft-irtf-cfrg-concrete-hybrid-kems-04"
+DRAFT_REVISION_PIN.expires;   // "2027-01-07"
+verifyRevisionPin(DRAFT_REVISION_PIN, { evaluatedAt: "2027-01-02", latestRevision: "04" });
+// status === "PINNED" (EXPIRED on or after 2027-01-07; REVISION_SUPERSEDED if a newer revision exists)
+
+checkCombinerLabel({ instance: "MLKEM768-X25519", labelHex: "5c2e2f2f5e5c" });
+// LABEL_MATCH — the X25519 instance label is the X-Wing label "\\.//^\\" (6 bytes)
+
+checkCombinerInputOrder({ instance: "MLKEM768-P256", order: ["ss_PQ", "ss_T", "ct_T", "ek_T", "label"], totalBytes: 207 });
+// ORDER_MATCH — C2PRICombiner; ct_PQ / ek_PQ are not inputs
+```
+
+`vectors/cfrg-hybrid-kems-04.v1.json` carries seed, decapsulation_key and
+encapsulation_key for all 30 Appendix B rows (10 per instance); `checkKeyEncoding`
+and `verifyVectorSet` check them without any cryptographic operation.
+
 ### SoftLedger finality
 
 ```js
@@ -763,6 +792,7 @@ canTransitionFinality("SETTLED", "FAILED");         // false
 | `vectors/wimse-attempt-receipt.v1.json` | 9 attempt scripts, 23 steps: unknown-hold, withdrawn/expired final, retry-same, two-nonce-late, occurrence/terms mismatch, validity extension, hold-then-resolve |
 | `vectors/w3c-not-evaluable.v1.json` | 11 NOT_EVALUABLE / EVALUATED verdicts + a 3-variant invariance group |
 | `vectors/cfrg-ml-dsa-context.v1.json` | 51 selected rows and 16 restricted-runner rows (case metadata from the public verification-vector selection): 10 → 7 join difference, 3 collapsed pairs, label checks |
+| `vectors/cfrg-hybrid-kems-04.v1.json` | `draft-irtf-cfrg-concrete-hybrid-kems-04` Appendix B: 30 rows (10 seeds 00–09 × 3 CG instances) carrying seed, decapsulation_key and encapsulation_key verbatim, with instance tables (label hex, combiner input order and byte lengths, `(PQ, T)` key encoding) and the revision pin; other Appendix B fields are marked not transcribed |
 | `vectors/block-snapshot.v1.json` | A pinned block header, 6 state-read tags (mismatch, unpinned, matching) and 3 reorg amendments |
 | `vectors/settlement-asset-descriptor.v1.json` | 5 descriptors: OFFICIAL ready, TEST and UNOFFICIAL unavailable, two invalid shapes |
 | `vectors/cross-chain-receipt.v1.json` | Base receipt plus 14 variants: RECONCILED without anchor, SETTLED with a matching anchor, TEST asset / anchor mismatch / non-canonical / short depth / INDETERMINATE / pending settlement / not-accepted reference HOLD, FAILED finality fails, forbidden claims NOT_EVALUABLE |
@@ -829,6 +859,11 @@ The exact rule-to-code mapping is in
   N+1 at `txIndex` 0.
 - IRTF CFRG draft-irtf-cfrg-cryptography-specification-03 verification-vector
   selection, runner pin `59291f9cd8df8df3f476e75dbf7c31d865abaab0`.
+- IRTF CFRG `draft-irtf-cfrg-concrete-hybrid-kems-04` (2026-07-06, expires
+  2027-01-07) with `draft-irtf-cfrg-hybrid-kems-12` §5.1.3/§5.5 — concrete CG
+  hybrid KEM instances (`MLKEM768-P256`, `MLKEM768-X25519`, `MLKEM1024-P384`):
+  revision pin, `C2PRICombiner` label and input order, `(PQ, T)` key encoding,
+  and the 30 Appendix B seed / decapsulation_key / encapsulation_key rows.
 - WIMSE WGLC comment on `draft-ietf-wimse-arch-09` §3.4.4·§3.4.5·§3.4.7 — receiver
   verdict when authorization cannot be evaluated: `ALLOW` / `REFUSE` / `STALE` /
   `NOT_EVALUABLE`, with `NOT_EVALUABLE` and `STALE` added to the audit outcome
