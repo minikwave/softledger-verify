@@ -402,3 +402,18 @@ TigerBeetle two-phase transfers (pending → post partial / void / timeout).
 | A second release or a release above the remainder → `DOUBLE_RELEASE` | `RELEASE_EXCEEDS_RESERVED` | double release is rejected |
 | A capture after expiry → `HOLD_RECONCILE` | `LATE_POST_AFTER_EXPIRY` | a capture after TTL expiry is HOLD_RECONCILE |
 | A capture above the reserved amount or a reserve above the grant → `OVER_LIMIT` | `CAPTURE_EXCEEDS_RESERVED`, `GRANT_EXCEEDED` | a capture above the reserved amount is OVER_LIMIT |
+
+## CFRG concrete hybrid KEMs — `src/cfrg-hybrid-kems-04.js`
+
+Source: `draft-irtf-cfrg-concrete-hybrid-kems-04` (2026-07-06, expires
+2027-01-07), sections 3–4 and Appendix B, with the CG framework and
+`C2PRICombiner` definitions in `draft-irtf-cfrg-hybrid-kems-12` §5.1.3 and
+§5.5. Datatracker revision check on 2027-01-02: rev=04, expiry
+2027-01-07T22:17:06Z, no -05 in the archive (HTTP 404).
+
+| Rule | Code | Vector / Test |
+|---|---|---|
+| Revision pin names draft-04, dated 2026-07-06, expires 2027-01-07, framework -12, `C2PRICombiner` | `DRAFT_REVISION_PIN`, `verifyRevisionPin` | `PINNED` at 2027-01-02; `EXPIRED` from 2027-01-07 (fail-closed at day granularity); `REVISION_SUPERSEDED` when datatracker shows another revision; mutated pin → `PIN_MISMATCH` |
+| Label is the byte string of the name: `MLKEM768-P256`, `MLKEM768-X25519` = `\.//^\` (hex `5c2e2f2f5e5c`), `MLKEM1024-P384` | `HYBRID_KEM_INSTANCES`, `checkCombinerLabel` | `vectors/cfrg-hybrid-kems-04.v1.json` instances; wrong text, wrong hex, odd/non-hex, label≠hex → `LABEL_MISMATCH` |
+| CG framework uses `C2PRICombiner`: `ss_PQ ‖ ss_T ‖ ct_T ‖ ek_T ‖ label`; `ct_PQ` and `ek_PQ` are not inputs; label is last | `C2PRI_COMBINER_INPUT_ORDER`, `checkCombinerInputOrder` | 207 / 134 / 288 input bytes; swapped PQ/T, PQ public values present, label not last, `UniversalCombiner` → `ORDER_MISMATCH` |
+| Public values are `(PQ, T)` concatenations: `ek = ek_PQ ‖ ek_T`, `ct = ct_PQ ‖ ct_T`; T is uncompressed SEC1 `0x04‖X‖Y` (P-256 65 B, P-384 97 B) or 32 opaque bytes (X25519); `dk = seed` (Ndk = Nseed = 32) | `checkKeyEncoding`, `verifyVectorRow` | all 30 Appendix B rows → `ENCODING_MATCH`; reversed claim, baseline/compressed point, truncation, all-zero X25519 key, dk ≠ seed → `ENCODING_MISMATCH` |

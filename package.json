@@ -18,6 +18,7 @@
     "./wimse-attempt": "./src/wimse-attempt.js",
     "./w3c-not-evaluable": "./src/w3c-not-evaluable.js",
     "./cfrg-mldsa-context": "./src/cfrg-mldsa-context.js",
+    "./cfrg-hybrid-kems-04": "./src/cfrg-hybrid-kems-04.js",
     "./softledger-finality": "./src/softledger-finality.js",
     "./block-snapshot": "./src/block-snapshot.js",
     "./settlement-asset": "./src/settlement-asset.js",
