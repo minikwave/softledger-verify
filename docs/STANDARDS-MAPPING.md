@@ -237,6 +237,7 @@ new attemptId starts a new attempt but does not create a new use).
 | Bound `null` or absent key → `missing_bound_value`; `0` and `false` are values; a bound string is never trimmed | bound-value phase | `FB-KAT-02`, `03`, `27`, `28` |
 | Whitespace-only (U+3000, U+00A0, tabs, newlines, empty) → `whitespace_only_missing` | `isWhitespaceOnly` | `FB-KAT-24` … `26`, `30` |
 | Precedence `invalid_pointer` → `path_traversal_rejected` → `closed_surface_violation` → `missing_bound_value` → `whitespace_only_missing` → `authorized` | phase order | `FB-KAT-29` … `31` |
+| Phase 0 (ossf/ai-ml-security #61, amep PR #335 / `336bfd56`): a manifest that is not an object, a `field_bindings` that is present but not an array, or a binding without a non-empty `constraint_key` → `invalid_manifest` before any pointer is decoded (never read as zero bindings) | phase 0 | `test/wimse-field-bindings.test.mjs` AMEP-equivalent order |
 | `uses_remaining`: positive integer grants one use (returns the remainder); `0` → `REFUSE USES_EXHAUSTED` with re-approval required; anything else → `NOT_EVALUABLE` | `evaluateUsesRemaining` | `UR-01` … `UR-07` |
 
 ## NIST PQC transition guard — `src/pqc-transition-guard.js`
@@ -356,3 +357,48 @@ of a valid signature recovers to the same address (EIP-2). Detail:
 | Insufficient input (digest not 32 bytes, signer not 20 bytes, signature absent, unknown role, non-object) → `UNKNOWN`; only `VALID` has `valid: true` | `gradeSignatureEvidence` | `SE-20` … `SE-27` |
 | Error names: receipt `InvalidSignature`, attestation `ATTESTATION_SIGNATURE_INVALID` in `ercLabel` (INVALID only) | `SIGNATURE_ERROR_LABEL`, `ercLabel` | `SE-05` … `SE-19` |
 | `ATTESTATION_NOT_YET_VALID` window → receiver freshness `NOT_YET_VALID` → `NOT_EVALUABLE` | `freshnessState` (wimse-receiver-verdict) | `NB-01`, `NB-04` |
+
+## x402 discovery records and MCP tool identity — `src/x402-discovery.js`
+
+Source: x402 specification v2 §8.1–§8.3 after `x402-foundation/x402` PR #5011
+head `3b922d9` ("docs(specs): clarify discovery type, identity cut, and field
+limits"), which brings the sections up to the TypeScript, Go and Python SDKs.
+
+| Rule | Code | Test (`test/x402-discovery.test.mjs`) |
+|---|---|---|
+| MCP identity = (`resource` cut at the FIRST `#`, `extensions.bazaar.info.input.toolName`); the stored `resource` stays intact | `mcpToolIdentity`, `cutResourceAtFirstHash` | the MCP identity cuts at the FIRST # — `url#tool#tool` → `url` (not `url#tool`) |
+| No normalization (trailing slash, case, percent-encoding, default port, query) | `mcpToolIdentity`, `sameMcpToolIdentity` | no normalization of scheme, host, path, query or port |
+| Tool name only from the extension; the fragment carries no meaning | `mcpToolIdentity` | the fragment is not the tool name; missing toolName is not read from the fragment |
+| `type` is open-ended (`http`, `mcp`); an unknown type is never a rejection | `isRecognizedResourceType`, `evaluateDiscoveryRecord` | type is open-ended — an unknown type is not rejected |
+| Unknown members ignored | `evaluateDiscoveryRecord` | unknown members are ignored |
+| `serviceName` ≤32 printable ASCII, `tags` ≤5 × ≤32, `iconUrl` ≤2048 absolute http/https — soft-drop, not reject | `evaluateDiscoveryRecord` | descriptive fields soft-drop at the ResourceInfo limits |
+| §8.1 list: `pagination.limit` 1–100, `offset` ≥0, `total` ≥ entries | `evaluateDiscoveryResponse` | §8.1 list: pagination limit 1–100, offset, total |
+| §8.2 search: pagination absent/null is fine; when an object `pagination.limit` equals the entries in `resources`, `cursor` string or null | `evaluateDiscoveryResponse` | §8.2 search: pagination.limit equals the entries in resources, or is absent/null |
+
+## Retry safety — `src/retry-safety.js`
+
+Source issues: hyperswitch #15878, blnkfinance/blnk #569, stripe/ai #402,
+Formance #2542, Rafiki #4041.
+
+| Rule | Code | Test (`test/retry-safety.test.mjs`) |
+|---|---|---|
+| Timeout / 5xx / rate-race → INDETERMINATE → `HOLD_RECONCILE`, never `ALLOW_RETRY` and never `FAILED` | `evaluateRetrySafety`, `isProvenFailure` | HS #15878; INDETERMINATE is never FAILED |
+| A held outcome never routes to the next account or PSP | `REROUTE_AFTER_HOLD_DENIED` | rule 3 |
+| Same idempotency key required; missing or mismatched → `DENY` | `IDEMPOTENCY_KEY_MISSING`, `IDEMPOTENCY_KEY_MISMATCH` | a different or missing idempotency key is denied |
+| Duplicate reference → `REUSE_RESULT`, 409 (not 500) | `DUPLICATE_REFERENCE_REUSE` | blnk #569 |
+| Duplicate success response or stored result → `REUSE_RESULT` | `PRIOR_RESULT_REUSED` | a duplicate success response returns the stored result |
+| Only an explicit decline with nothing possibly charged → `ALLOW_RETRY` | `EXPLICIT_DECLINE_RETRYABLE` | only an explicit decline … permits a retry |
+
+## Reservation settlement — `src/reservation-settlement.js`
+
+Source issues: Interledger Rafiki #4041 (partial send, grant rollover) and
+TigerBeetle two-phase transfers (pending → post partial / void / timeout).
+
+| Rule | Code | Test (`test/reservation-settlement.test.mjs`) |
+|---|---|---|
+| Partial capture stays spent after a failure; a new reserve sees the reduced grant | `CAPTURE`, `FAIL` | Rafiki #4041 (a) |
+| A capture naming another interval is `INTERVAL_CROSS`; spend is never re-attributed | `INTERVAL_MISMATCH` | Rafiki #4041 (b) |
+| The grant is not reset at an interval boundary | `GRANT_EXCEEDED` | a failure in the previous interval does not reset the next interval's start value |
+| A second release or a release above the remainder → `DOUBLE_RELEASE` | `RELEASE_EXCEEDS_RESERVED` | double release is rejected |
+| A capture after expiry → `HOLD_RECONCILE` | `LATE_POST_AFTER_EXPIRY` | a capture after TTL expiry is HOLD_RECONCILE |
+| A capture above the reserved amount or a reserve above the grant → `OVER_LIMIT` | `CAPTURE_EXCEEDS_RESERVED`, `GRANT_EXCEEDED` | a capture above the reserved amount is OVER_LIMIT |

@@ -4,6 +4,9 @@
  *
  *   x402-settlement        settlement reference grader + whitespace/blank handling
  *   x402-payto             payTo readiness (before payment) + payout destination check
+ *   x402-discovery         §8.1–§8.3 discovery records and MCP tool identity (first-# cut, no normalization)
+ *   retry-safety           INDETERMINATE ≠ FAILED: retry guard, idempotency key, 409 vs 500
+ *   reservation-settlement partial capture, unspent-only release, interval attribution
  *   mpp-binding            expected recipient binding keyed by (realm, paymentMethod, network)
  *   wimse-attempt          attempt receipt schema, attemptId idempotency, HOLD/late
  *   w3c-not-evaluable      conservative NOT_EVALUABLE authority-order verdict
@@ -25,6 +28,9 @@
 
 export * from "./x402-settlement.js";
 export * from "./x402-payto.js";
+export * from "./x402-discovery.js";
+export * from "./retry-safety.js";
+export * from "./reservation-settlement.js";
 export * from "./mpp-binding.js";
 export * from "./wimse-attempt.js";
 export * from "./w3c-not-evaluable.js";

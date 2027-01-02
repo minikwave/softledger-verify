@@ -35,6 +35,9 @@ an RPC URL or customer data.
 |---|---|---|
 | x402 settlement reference | `@softledgers/verify/x402-settlement` | How a SettleResponse reference grades: `accepted` / `unknown` / `malformed` / `none`, with whitespace-only kept distinct from the empty string |
 | x402 payTo readiness | `@softledgers/verify/x402-payto` | Whether the payTo recipient can actually receive the settlement asset, and whether a payout reached payTo instead of another account |
+| x402 discovery records | `@softledgers/verify/x402-discovery` | x402 v2 §8.1–§8.3 discovery records and MCP tool identity (PR #5011): the tool is (`resource` cut at the first `#`, `extensions.bazaar.info.input.toolName`); the stored `resource` stays intact; no scheme/host/path/query/trailing-slash/case/percent/default-port normalization; `type` is open-ended (`http`, `mcp`) and an unknown type is never a rejection; unknown members ignored; descriptive fields soft-drop at the §5.1.2 limits; list limit 1–100; search `pagination.limit` equals the entries in `resources`, or pagination is absent/null |
+| Retry safety | `@softledgers/verify/retry-safety` | `INDETERMINATE ≠ FAILED`: a timeout, 5xx or rate-race holds for reconciliation and never permits a retry or a route to the next account/PSP; a retry needs the same idempotency key; a duplicate reference gets `REUSE_RESULT` 409 (not 500); only an explicit decline with nothing charged is `ALLOW_RETRY` |
+| Reservation settlement | `@softledgers/verify/reservation-settlement` | Partial capture and release of only the unspent remainder: a captured amount stays spent after a failure, a second release is `DOUBLE_RELEASE`, a capture naming another interval is `INTERVAL_CROSS` and the grant is not reset at an interval boundary, a capture after expiry is `HOLD_RECONCILE`, a reserve above the remaining grant is `OVER_LIMIT` |
 | MPP expected recipient binding | `@softledgers/verify/mpp-binding` | Whether the recipient a challenge presents is expected for a client with no person in the loop: records keyed by `(realm, paymentMethod, network)`, method-specific state comparison (a proxy implementation swap changes a storage slot, not the code), `NOT_EVALUABLE` for an uncompleted check, and first-payment policies that require a published record to **name** the recipient |
 | NTI revocation promptness | `@softledgers/verify/nti-revocation-promptness` | `nti.revocation.promptness/1`: the verifier's `received_at` → `applied_at` delay against `delay_bound` (`delay_bound_source` profile-named / deployment-named / unnamed), evaluated only where ordering is established, with an explicit `clock_basis`; `promptness_verdict` sits beside `application_verdict`; missing times or a negative delay are `NOT_EVALUABLE` (never zero), at-bound is within, and an unnamed bound is at most `ALLOW_CONDITIONAL` |
 | WIMSE attempt receipts | `@softledgers/verify/wimse-attempt` | `attemptId` idempotency, `unknown = HOLD_RECONCILE`, `withdrawn/expired = FINAL_DECLINE`, late re-presentation on the same record |
@@ -46,7 +49,7 @@ an RPC URL or customer data.
 | Cross-chain receipt | `@softledgers/verify/cross-chain-receipt` | One payment event across an execution leg, an optional settlement record and an optional anchor on an evidence chain: `SETTLED` only when an official asset leg is accepted and final and the optional anchor matches; `RECONCILED` without an anchor; everything else `HOLD`, never a bridge claim |
 | Bounded wait | `@softledgers/verify/bounded-wait` | A counting permit pool whose waiters always carry a positive finite `timeoutMs`: a saturated pool answers `TIMEOUT` after the bound, a rejected precheck consumes no permit, and cleanup is awaited before the permit is released |
 | WIMSE receiver verdict | `@softledgers/verify/wimse-receiver-verdict` | Four states for a delegated authorization: `ALLOW` / `REFUSE` / `STALE` / `NOT_EVALUABLE`, precedence proven mismatch → stale → unknown → allow; only `ALLOW` carries an effect, `NOT_EVALUABLE` asks a person, and `STALE` + `NOT_EVALUABLE` join the audit outcome list beside `ALLOW` / `REFUSE`. v0.5.0-draft adds the `validFrom` / `notBefore` freshness boundary (`NOT_YET_VALID` → `NOT_EVALUABLE`, no effect) and optional `signatureEvidence` grading (a conflict between `signature` and the graded evidence fails closed) |
-| WIMSE field_bindings | `@softledgers/verify/wimse-field-bindings` | Declarative `field_bindings` as RFC 6901 JSON Pointers: closed argument surface, `null` vs absent, whitespace-only strings, prototype traversal, fixed reason precedence, and `uses_remaining` (a new attempt does not create a new use) |
+| WIMSE field_bindings | `@softledgers/verify/wimse-field-bindings` | Declarative `field_bindings` as RFC 6901 JSON Pointers: closed argument surface, `null` vs absent, whitespace-only strings, prototype traversal, fixed reason precedence, and `uses_remaining` (a new attempt does not create a new use). A malformed manifest (not an object, `field_bindings` present but not an array, a binding without a non-empty `constraint_key`) is `invalid_manifest` before any pointer is decoded — never read as zero bindings and never ALLOW |
 | NIST PQC transition guard | `@softledgers/verify/pqc-transition-guard` | Transition dates from NIST CSRC (EC under 384 bits deprecated 2026-12-30, disallowed after 2027-12-31), ML-DSA parameter-set pins (`ML-DSA-44` published WD vs `ML-DSA-65` editor's draft), JOSE composite `-07` removed algorithms, and per-hop algorithm visibility |
 | Handoff profile (v0.4.0) | `@softledgers/verify/handoff-profile` | The profile layer over the receiver verdict: `approver_id` missing (NOT_EVALUABLE) vs a different account (REFUSE), two-sided `required_fields` from a receiver-pinned table (record additions only; a narrowed list is `required_fields_narrowed`, provenance in `requirementTableSource` / `requirementTableDigest`), unknown `scenario` never throws, `change_recorded_at` vs `performed_at` order (same second needs a sequence), authority at dispatch under the receiver's `revocationPolicy` (default `strict` = `at_dispatch`; a record's own `revocation_policy` is ignored or refused), a proven `exact` clock required (`clock_basis_not_proven`), a conflicting unattributed later approval → `HOLD_RECONFIRM` (`conflicting_unattributed_approval`), and a closed shape reporting `unknown_field` |
 | Two-level verdict (v0.5.0-draft) | `@softledgers/verify/two-level-verdict` | Separates the bare conformance verdict (`final_verdict`: `PASS` / `FAIL` / `INCONCLUSIVE`, no parenthesised gloss) from the enforcement decision (`permit` / `remediate` / `block` / `escalate` / `indeterminate`): `INCONCLUSIVE` → `indeterminate` and nothing else, `indeterminate` is not `permit` (only `permit` carries an effect), a record cannot select its own decision, and `checkReasonSupport` rejects a recorded reason the record's evidence contradicts (the WG2 negative control) |
@@ -775,6 +778,11 @@ canTransitionFinality("SETTLED", "FAILED");         // false
 | `vectors/signature-evidence.v1.json` | 27 signature grading rows: VALID for a receipt and an attestation signature, v 27/28 and uppercase/no-prefix forms, wrong signer and high-s (receipt and attestation) → INVALID with `InvalidSignature` / `ATTESTATION_SIGNATURE_INVALID`, tampered digest, 64/66 bytes, non-hex, r/s zero and out of range, v out of range, r not on curve, malformed/missing digest, signer, signature and role → UNKNOWN |
 | `vectors/wimse-receiver-verdict-v05.v1.json` | 21 additive receiver rows: `validFrom` / `notBefore` boundary (before → `NOT_YET_VALID`, at start inclusive, at end exclusive, malformed/inverted/empty/conflicting window → `FRESHNESS_UNKNOWN`), `signatureEvidence` goldens (valid, high-s, wrong signer, unknown, conflicts with `signature`, re-graded result, forged claimed status, attestation label) |
 
+New modules (post-v0.5.0 local patch) carry their scenarios in their test
+files: `test/x402-discovery.test.mjs` (PR #5011 cases), `test/retry-safety.test.mjs`
+(hyperswitch #15878, blnk #569, stripe/ai #402), `test/reservation-settlement.test.mjs`
+(Rafiki #4041 partial capture and interval boundary, double release, TTL late post).
+
 Vector provenance notes are inside each file. No private key material is
 included: the signature vectors use synthetic signatures over public labels.
 
@@ -794,6 +802,19 @@ The exact rule-to-code mapping is in
 - x402 specification v2 section 5.3.3 (Settlement Reference) and section 9
   (`settlement_pending`) — PR #4913 head `e3dc7aaa`; 12-row public hardening
   packet adapted to the section 5.3.3 vocabulary.
+- x402 specification v2 §8.1–§8.3 (Discovered Resource Fields) — PR #5011 head
+  `3b922d9`: MCP tool identity cuts `resource` at the first `#` and reads the
+  tool name only from `extensions.bazaar.info.input.toolName`; stored
+  `resource` stays intact; no normalization; `type` is open-ended; descriptive
+  fields soft-drop at the §5.1.2 limits; search `pagination.limit` equals the
+  entries in `resources`.
+- Retry / idempotency guard (hyperswitch #15878, blnk #569, stripe/ai #402,
+  Formance #2542, Rafiki #4041) and reservation settlement (Rafiki #4041,
+  TigerBeetle two-phase transfers) — `retry-safety` and `reservation-settlement`.
+- ossf/ai-ml-security #61 (amep PR #335 `4d157fa`, follow-up `336bfd56`) — a
+  malformed evidence object is a form failure with the malformed item named,
+  checked before any rule reads it; in `wimse-field-bindings` this is the
+  phase-0 `invalid_manifest` gate.
 - MPP core draft expected-recipient discussion (`tempoxyz/mpp-specs` PR #451,
   issue #432) — record key `(realm, paymentMethod, network)`, method-specific
   state comparison, uncompleted check is not a match, first payment requires a

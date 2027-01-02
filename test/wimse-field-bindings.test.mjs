@@ -159,15 +159,51 @@ test("null is a present leaf and cannot satisfy a bound value; 0 and false are v
 });
 
 test("evaluateFieldBindings fails closed on a malformed manifest and never throws", () => {
-  assert.equal(evaluateFieldBindings(null, { a: 1 }).reasonCode, "closed_surface_violation");
-  assert.equal(evaluateFieldBindings({ field_bindings: "nope" }, { a: 1 }).reasonCode, "closed_surface_violation");
-  assert.equal(evaluateFieldBindings({ field_bindings: [{}] }, {}).reasonCode, "invalid_pointer");
+  // Structural manifest failures are `invalid_manifest` (phase 0), before any
+  // pointer is decoded or any surface is walked — a malformed manifest is
+  // never read as zero bindings.
+  assert.equal(evaluateFieldBindings(null, { a: 1 }).reasonCode, "invalid_manifest");
+  assert.equal(evaluateFieldBindings(undefined, {}).reasonCode, "invalid_manifest");
+  assert.equal(evaluateFieldBindings([], {}).reasonCode, "invalid_manifest");
+  assert.equal(evaluateFieldBindings({ field_bindings: "nope" }, { a: 1 }).reasonCode, "invalid_manifest");
+  assert.equal(evaluateFieldBindings({ field_bindings: {} }, {}).reasonCode, "invalid_manifest");
+  assert.equal(evaluateFieldBindings({ field_bindings: [null] }, {}).reasonCode, "invalid_manifest");
+  assert.equal(evaluateFieldBindings({ field_bindings: [{}] }, {}).reasonCode, "invalid_manifest");
+  assert.equal(
+    evaluateFieldBindings({ field_bindings: [{ constraint_key: " ", pointer: "/amount" }] }, { amount: 1 }).reasonCode,
+    "invalid_manifest",
+  );
   assert.equal(evaluateFieldBindings({}, {}).decision, "ALLOW");
   // A scalar (including null) root document is an undeclared leaf when nothing covers it.
-  assert.equal(evaluateFieldBindings(null, null).reasonCode, "closed_surface_violation");
+  assert.equal(
+    evaluateFieldBindings({ field_bindings: [] }, null).reasonCode,
+    "closed_surface_violation",
+  );
   const proto = JSON.parse('{"amount":1,"__proto__":{"isAdmin":true}}');
   const manifest = { field_bindings: [{ constraint_key: "max_amount", pointer: "/amount" }] };
   assert.equal(evaluateFieldBindings(manifest, proto).reasonCode, "path_traversal_rejected");
+});
+
+test("AMEP-equivalent order: a structural manifest defect decides before pointer, traversal and surface rules", () => {
+  // First bad binding at index 0 is a pointer defect, the later one is
+  // structural: both are checked as forms before the argument document is
+  // read, and the structural defect is the first applicable outcome.
+  const manifest = {
+    field_bindings: [
+      { constraint_key: "amount", pointer: "/amount" },
+      { pointer: "/note" },
+    ],
+  };
+  assert.equal(evaluateFieldBindings(manifest, { amount: 1, note: "x" }).reasonCode, "invalid_manifest");
+  assert.equal(evaluateFieldBindings(manifest, {}).reasonCode, "invalid_manifest");
+
+  // No pointer is decoded from a malformed manifest: a value that would fail
+  // the closed-surface and bound-value phases still yields invalid_manifest.
+  assert.equal(
+    evaluateFieldBindings({ field_bindings: [{ constraint_key: "amount", pointer: "/amount" }, { constraint_key: "" }] }, { other: 1 })
+      .reasonCode,
+    "invalid_manifest",
+  );
 });
 
 test("uses_remaining: a new attempt does not create a new use", () => {
