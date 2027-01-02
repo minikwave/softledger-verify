@@ -13,6 +13,7 @@
  * closed" for different reasons, or one can allow what the other denies. Each
  * phase completes before the next starts and the first match wins:
  *
+ *   0. manifest shape (structural)          -> invalid_manifest
  *   1. pointer syntax (RFC 6901)            -> invalid_pointer
  *   2. pointer shape / array-index syntax   -> invalid_pointer
  *   3. traversal tokens (pointers + leaves) -> path_traversal_rejected
@@ -20,6 +21,15 @@
  *   5. bound values, in manifest order:     -> missing_bound_value (pass A),
  *                                              whitespace_only_missing (pass B)
  *   6. otherwise                            -> ALLOW authorized (+ extracted)
+ *
+ * Phase 0 was added after ossf/ai-ml-security #61 (amep PR #335 / follow-up
+ * 336bfd56): a malformed evidence object is a form failure, never counted as
+ * a value and never allowed to fall through to a later rule. A manifest that
+ * is not an object, a `field_bindings` that is present but not an array, or
+ * a binding without a non-empty `constraint_key` is `invalid_manifest` —
+ * checked before any pointer is decoded, so malformed structure cannot be
+ * masked by a later pointer or surface rule (before this gate such a
+ * manifest was read as zero bindings and could return ALLOW).
  *
  * Rulings fixed here:
  *   - decode once, RFC 6901 order (~1 -> "/", ~0 -> "~"); "~01" is the literal
@@ -48,6 +58,7 @@
 
 export const FIELD_BINDING_REASON = Object.freeze({
   AUTHORIZED: "authorized",
+  INVALID_MANIFEST: "invalid_manifest",
   INVALID_POINTER: "invalid_pointer",
   PATH_TRAVERSAL_REJECTED: "path_traversal_rejected",
   CLOSED_SURFACE_VIOLATION: "closed_surface_violation",
@@ -196,9 +207,28 @@ function deny(reasonCode) {
  * @returns {{ decision: "ALLOW" | "DENY", reasonCode: string, extracted: Record<string, unknown> | null }}
  */
 export function evaluateFieldBindings(manifest, argumentsDocument) {
-  const bindings = Array.isArray(manifest?.field_bindings)
+  // 0. Manifest shape: form checks before any rule reads the manifest. A
+  // malformed manifest is never read as zero bindings.
+  if (manifest === null || typeof manifest !== "object" || Array.isArray(manifest)) {
+    return deny(FIELD_BINDING_REASON.INVALID_MANIFEST);
+  }
+  if (Object.hasOwn(manifest, "field_bindings") && !Array.isArray(manifest.field_bindings)) {
+    return deny(FIELD_BINDING_REASON.INVALID_MANIFEST);
+  }
+  const bindings = Array.isArray(manifest.field_bindings)
     ? manifest.field_bindings
     : [];
+  for (const binding of bindings) {
+    if (
+      binding === null ||
+      typeof binding !== "object" ||
+      Array.isArray(binding) ||
+      typeof binding.constraint_key !== "string" ||
+      binding.constraint_key.trim().length === 0
+    ) {
+      return deny(FIELD_BINDING_REASON.INVALID_MANIFEST);
+    }
+  }
 
   // 1. Pointer syntax.
   const pointerTokens = [];
