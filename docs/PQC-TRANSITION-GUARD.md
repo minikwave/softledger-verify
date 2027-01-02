@@ -80,6 +80,26 @@ Code: `JOSE_COMPOSITE_SIGS_DRAFT_07`, `classifyCompositeAlgorithm(algorithm)`
   change, so a `-06` verifier reports an invalid signature rather than an
   unknown algorithm. Re-run vectors after updating.
 
+## 3a. Reference documents: RFC 9964 is the fixed JOSE/COSE reference
+
+Checked 2027-01-02 (`PQC_REFERENCE_DOCS`):
+
+| Document | Status | Role |
+|---|---|---|
+| **RFC 9964** — ML-DSA for JOSE and COSE (May 2026) | published RFC, Standards Track | **fixed reference**: `ML-DSA-44/65/87`, AKP key type, 32-byte seed private key, empty `ctx` |
+| `draft-ietf-cose-dilithium` | rev 11 (2026-05-20) became RFC 9964; datatracker page resolves to the RFC; no post-RFC revision found on 2027-01-02 | watch only — not a second reference |
+| `draft-ietf-jose-pq-composite-sigs-07` | Internet-Draft, 2026-11-23, expires 2027-05-27 | watch only |
+| **RFC 10073** / **RFC 10082** | published RFCs, November 2026 | fixed references for Composite ML-DSA in X.509 / CMS |
+
+- Cite **RFC 9964** for ML-DSA in JOSE and COSE; do not cite the draft name
+  beside it as if it were a separate current specification.
+- Composite signatures: **valid only when both component signatures are
+  VALID**. One INVALID component makes the composite INVALID; an UNKNOWN or
+  missing component, or a label not registered in `-07`, is NOT_EVALUABLE and
+  never VALID. Code: `evaluateCompositeSignature({ algorithm, components })`
+  → `verdict` (`VALID` / `INVALID` / `NOT_EVALUABLE`), `reason`,
+  `failedComponents`. Vectors `CV-01` … `CV-06`.
+
 ## 4. Algorithm visibility along a delegation chain
 
 Each hop of a delegation chain must show the verifier which signature
@@ -110,14 +130,18 @@ consumed by `evaluateReceiverVerdict` in `wimse-receiver-verdict`.
        `ML_DSA_87`) and the cryptosuite scope they were verified against.
 6. [ ] JOSE composite labels checked against the `-07` registered list;
        `ML-DSA-65-Ed25519` and `ML-DSA-87-Ed448` rejected.
-7. [ ] Vector run re-executed after a composite draft change (the `-07` wire
+7. [ ] Composite verdict requires both legs VALID; one invalid leg rejects
+       the whole signature and an unevaluated leg is never a pass.
+8. [ ] JOSE/COSE ML-DSA receipts cite RFC 9964, not the draft name; the
+       composite draft is watched, not cited as the fixed reference.
+9. [ ] Vector run re-executed after a composite draft change (the `-07` wire
        format changed under the same `alg` name).
-8. [ ] Every delegation hop exposes its signature algorithm; a missing label
-       yields `NOT_EVALUABLE` → ask a person, not an allow.
-9. [ ] A node runtime that ships ML-DSA / ML-KEM states its OpenSSL and
-       runtime version (native PQC in Node.js needs OpenSSL 3.5; PKCS#8 key
-       export changed in a later major line).
-10. [ ] Dates re-checked against the NIST CSRC page before each release — the
+10. [ ] Every delegation hop exposes its signature algorithm; a missing label
+        yields `NOT_EVALUABLE` → ask a person, not an allow.
+11. [ ] A node runtime that ships ML-DSA / ML-KEM states its OpenSSL and
+        runtime version (native PQC in Node.js needs OpenSSL 3.5; PKCS#8 key
+        export changed in a later major line).
+12. [ ] Dates re-checked against the NIST CSRC page before each release — the
         page supersedes SP 800-131A and IR 8547 and is revised as research
         advances.
 

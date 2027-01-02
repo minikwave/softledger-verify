@@ -20,7 +20,8 @@
  *   bounded-wait           deadline-bounded permit pool and cleanup-before-release helper
  *   wimse-receiver-verdict WIMSE receiver verdict: ALLOW / REFUSE / STALE / NOT_EVALUABLE
  *   wimse-field-bindings   field_bindings extraction: RFC 6901 pointers, closed surface, uses_remaining
- *   pqc-transition-guard   NIST PQC transition dates, ML-DSA parameter pins, JOSE composite -07, algorithm visibility
+ *   pqc-transition-guard   NIST PQC transition dates, ML-DSA parameter pins, JOSE composite -07, algorithm visibility, RFC 9964 reference pins, composite two-signature verdict
+ *   pqc-input-validation   FIPS 203 / FIPS 204 mandatory input checks (ML-KEM key checks, ML-DSA signature norm bound and hint decoding)
  *   handoff-profile        handoff profile layer: approver_id, receiver-pinned required_fields (table provenance), scenario, change record order, exact clock, authority at dispatch
  *   two-level-verdict      bare final_verdict (PASS / FAIL / INCONCLUSIVE) beside the enforcement decision (permit / remediate / block / escalate / indeterminate), indeterminate ≠ permit, reason support
  *   evidence-binding       bind a finding to the exact line-range bytes (sha256) and the pinned rule-set digest / tool revision
@@ -46,6 +47,7 @@ export * from "./bounded-wait.js";
 export * from "./wimse-receiver-verdict.js";
 export * from "./wimse-field-bindings.js";
 export * from "./pqc-transition-guard.js";
+export * from "./pqc-input-validation.js";
 export * from "./handoff-profile.js";
 export * from "./two-level-verdict.js";
 export * from "./evidence-binding.js";

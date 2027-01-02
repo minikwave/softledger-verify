@@ -114,6 +114,74 @@ export const JOSE_COMPOSITE_SIGS_DRAFT_07 = Object.freeze({
     "draft-07 signs the raw M' message representative; the alg name is unchanged, so a verifier built on -06 or earlier reports an invalid signature rather than an unknown algorithm.",
 });
 
+/**
+ * Reference documents this guard cites, separated into fixed references and
+ * watched drafts (checked 2027-01-02).
+ *
+ * - RFC 9964 (May 2026, Standards Track) is the fixed reference for ML-DSA
+ *   in JOSE and COSE: algorithm names ML-DSA-44, ML-DSA-65 and ML-DSA-87,
+ *   AKP key type, a 32-byte seed as the only private-key form, and an empty
+ *   ctx. It was published from draft-ietf-cose-dilithium rev 11 (2026-05-20),
+ *   and the datatracker document page now resolves to RFC 9964. No post-RFC
+ *   revision of that draft was found on 2027-01-02.
+ * - draft-ietf-jose-pq-composite-sigs-07 (2026-11-23, expires 2027-05-27) is
+ *   the JOSE/COSE PQ/T composite signature draft; it is watched only. The
+ *   X.509 and CMS profiles of the same Composite ML-DSA family are RFC 10073
+ *   and RFC 10082 (both November 2026).
+ */
+export const PQC_REFERENCE_DOCS = Object.freeze({
+  rfc9964: Object.freeze({
+    id: "RFC 9964",
+    title: "ML-DSA for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE)",
+    published: "2026-05",
+    stream: "IETF Standards Track",
+    role: "FIXED_REFERENCE",
+    algorithms: Object.freeze(["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]),
+    privateKeyForm: "32-byte seed only",
+    contextString: "empty string (ctx MUST be empty)",
+    url: "https://www.rfc-editor.org/rfc/rfc9964.html",
+    supersedesDraft: "draft-ietf-cose-dilithium-11 (2026-05-20)",
+  }),
+  coseDilithiumWatch: Object.freeze({
+    document: "draft-ietf-cose-dilithium",
+    role: "WATCH_ONLY",
+    lastDraftRevision: "11",
+    lastDraftDated: "2026-05-20",
+    publishedAs: "RFC 9964",
+    expires: null,
+    note: "datatracker doc record rev 11 points to RFC 9964; no post-RFC revision was found on 2027-01-02. The draft is not a second reference beside RFC 9964.",
+  }),
+  joseCompositeSigs07: Object.freeze({
+    document: "draft-ietf-jose-pq-composite-sigs-07",
+    role: "WATCH_ONLY",
+    dated: "2026-11-23",
+    expires: "2027-05-27",
+    url: "https://datatracker.ietf.org/doc/draft-ietf-jose-pq-composite-sigs/",
+  }),
+  rfc10073: Object.freeze({
+    id: "RFC 10073",
+    title: "Composite ML-DSA for Use in X.509 Public Key Infrastructure",
+    published: "2026-11",
+    role: "FIXED_REFERENCE",
+    profile: "X.509",
+    url: "https://www.rfc-editor.org/rfc/rfc10073.html",
+  }),
+  rfc10082: Object.freeze({
+    id: "RFC 10082",
+    title: "Composite ML-DSA for Use in the Cryptographic Message Syntax (CMS)",
+    published: "2026-11",
+    role: "FIXED_REFERENCE",
+    profile: "CMS",
+    url: "https://www.rfc-editor.org/rfc/rfc10082.html",
+  }),
+});
+
+export const COMPOSITE_SIGNATURE_VERDICT = Object.freeze({
+  VALID: "VALID",
+  INVALID: "INVALID",
+  NOT_EVALUABLE: "NOT_EVALUABLE",
+});
+
 const EC_UNDER_384 = new Set([
   "P-224",
   "P224",
@@ -355,6 +423,116 @@ export function classifyCompositeAlgorithm(algorithm) {
   if (COMPOSITE_REMOVED.has(label)) return { status: "REMOVED_IN_DRAFT_07", algorithm: label, draft };
   if (label.toUpperCase().includes("ML-DSA")) return { status: "UNKNOWN", algorithm: label, draft };
   return { status: "NOT_COMPOSITE", algorithm: label, draft };
+}
+
+/**
+ * Verdict for a PQ/T composite signature: valid only when BOTH component
+ * signatures are VALID (RFC 10073 defines the composite as one atomic
+ * algorithm; draft-ietf-jose-pq-composite-sigs-07 carries the JOSE/COSE form).
+ *
+ *   any INVALID component      -> INVALID        (one bad leg is enough)
+ *   any UNKNOWN / missing leg  -> NOT_EVALUABLE  (never VALID)
+ *   label not REGISTERED in -07 -> NOT_EVALUABLE
+ *   both VALID                 -> VALID
+ *
+ * @param {{ algorithm?: string, components?: Array<{ type?: string, status?: string }> }} input
+ */
+export function evaluateCompositeSignature(input = {}) {
+  const label = normalize(input?.algorithm);
+  const alg = classifyCompositeAlgorithm(label);
+  const components = Array.isArray(input?.components) ? input.components : [];
+  const allowed = new Set(["PQ", "TRADITIONAL"]);
+  const byType = {};
+  const duplicateTypes = [];
+  const unknownTypes = [];
+  for (const component of components) {
+    const type = upper(component?.type);
+    if (!allowed.has(type)) {
+      unknownTypes.push(type || null);
+      continue;
+    }
+    if (byType[type]) duplicateTypes.push(type);
+    byType[type] = upper(component?.status) || "UNKNOWN";
+  }
+  const componentStatus = {
+    PQ: byType.PQ ?? null,
+    TRADITIONAL: byType.TRADITIONAL ?? null,
+  };
+  const base = {
+    schema: PQC_TRANSITION_SCHEMA,
+    algorithm: label || null,
+    algorithmStatus: alg.status,
+    componentStatus,
+  };
+
+  if (alg.status !== "REGISTERED") {
+    return {
+      ...base,
+      verdict: COMPOSITE_SIGNATURE_VERDICT.NOT_EVALUABLE,
+      valid: false,
+      reason: "ALGORITHM_NOT_REGISTERED",
+      failedComponents: [],
+    };
+  }
+  if (unknownTypes.length > 0 || duplicateTypes.length > 0) {
+    return {
+      ...base,
+      verdict: COMPOSITE_SIGNATURE_VERDICT.NOT_EVALUABLE,
+      valid: false,
+      reason: unknownTypes.length > 0 ? "COMPONENT_TYPE_UNKNOWN" : "COMPONENT_DUPLICATED",
+      failedComponents: [],
+    };
+  }
+  const names = ["PQ", "TRADITIONAL"];
+  const missing = names.filter((name) => componentStatus[name] === null);
+  if (missing.length > 0) {
+    return {
+      ...base,
+      verdict: COMPOSITE_SIGNATURE_VERDICT.NOT_EVALUABLE,
+      valid: false,
+      reason: "COMPONENT_MISSING",
+      missingComponents: missing,
+      failedComponents: [],
+    };
+  }
+  const known = new Set(["VALID", "INVALID", "UNKNOWN"]);
+  if (names.some((name) => !known.has(componentStatus[name]))) {
+    return {
+      ...base,
+      verdict: COMPOSITE_SIGNATURE_VERDICT.NOT_EVALUABLE,
+      valid: false,
+      reason: "COMPONENT_STATUS_UNKNOWN",
+      failedComponents: [],
+    };
+  }
+  const failed = names.filter((name) => componentStatus[name] === "INVALID");
+  if (failed.length > 0) {
+    return {
+      ...base,
+      verdict: COMPOSITE_SIGNATURE_VERDICT.INVALID,
+      valid: false,
+      reason: "COMPONENT_SIGNATURE_INVALID",
+      failedComponents: failed,
+    };
+  }
+  const notEvaluated = names.filter((name) => componentStatus[name] === "UNKNOWN");
+  if (notEvaluated.length > 0) {
+    return {
+      ...base,
+      verdict: COMPOSITE_SIGNATURE_VERDICT.NOT_EVALUABLE,
+      valid: false,
+      reason: "COMPONENT_NOT_EVALUABLE",
+      unevaluatedComponents: notEvaluated,
+      failedComponents: [],
+    };
+  }
+  return {
+    ...base,
+    verdict: COMPOSITE_SIGNATURE_VERDICT.VALID,
+    valid: true,
+    reason: "BOTH_COMPONENTS_VALID",
+    failedComponents: [],
+  };
 }
 
 /**

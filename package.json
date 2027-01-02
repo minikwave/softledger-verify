@@ -1,7 +1,7 @@
 {
   "name": "@softledgers/verify",
   "version": "0.5.0-draft",
-  "description": "Dependency-free verification primitives for agent payments: x402 settlement reference and payTo readiness, MPP expected-recipient binding, WIMSE attempt receipts, the WIMSE receiver verdict (ALLOW / REFUSE / STALE / NOT_EVALUABLE, with a not-yet-valid freshness boundary and optional signature-evidence grading), WIMSE field_bindings extraction, the handoff profile verdict (ALLOW / REFUSE / HOLD_RECONFIRM / NOT_EVALUABLE over approver_id, receiver-pinned required_fields with table provenance, scenario, change_recorded_at, an exact clock and authority at dispatch), the two-level verdict (bare final_verdict PASS / FAIL / INCONCLUSIVE beside the enforcement decision permit / remediate / block / escalate / indeterminate, with reason support), evidence binding (line-range sha256 with rule-set digest and tool revision), signature evidence (65-byte secp256k1 low-s ECDSA grading and signer recovery), W3C NOT_EVALUABLE authority-order verdicts, nti.revocation.promptness/1, CFRG ML-DSA context vectors, the NIST PQC transition guard, the SoftLedger finality profile, block snapshots with an end-of-block N+1 anchor guard, the settlement asset officiality guard, the cross-chain receipt and a deadline-bounded permit pool.",
+  "description": "Dependency-free verification primitives for agent payments: x402 settlement reference and payTo readiness, MPP expected-recipient binding, WIMSE attempt receipts, the WIMSE receiver verdict (ALLOW / REFUSE / STALE / NOT_EVALUABLE, with a not-yet-valid freshness boundary and optional signature-evidence grading), WIMSE field_bindings extraction, the handoff profile verdict (ALLOW / REFUSE / HOLD_RECONFIRM / NOT_EVALUABLE over approver_id, receiver-pinned required_fields with table provenance, scenario, change_recorded_at, an exact clock and authority at dispatch), the two-level verdict (bare final_verdict PASS / FAIL / INCONCLUSIVE beside the enforcement decision permit / remediate / block / escalate / indeterminate, with reason support), evidence binding (line-range sha256 with rule-set digest and tool revision), signature evidence (65-byte secp256k1 low-s ECDSA grading and signer recovery), W3C NOT_EVALUABLE authority-order verdicts, nti.revocation.promptness/1, CFRG ML-DSA context vectors, the NIST PQC transition guard (RFC 9964 reference pins, composite two-signature verdict), FIPS 203/204 input-validation negatives, the SoftLedger finality profile, block snapshots with an end-of-block N+1 anchor guard, the settlement asset officiality guard, the cross-chain receipt and a deadline-bounded permit pool.",
   "type": "module",
   "license": "Apache-2.0",
   "engines": {
@@ -34,7 +34,8 @@
     "./evidence-binding": "./src/evidence-binding.js",
     "./signature-evidence": "./src/signature-evidence.js",
     "./vectors/*": "./vectors/*",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./pqc-input-validation": "./src/pqc-input-validation.js"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs"
@@ -71,6 +72,11 @@
     "signature-evidence",
     "secp256k1",
     "low-s",
-    "ecdsa"
+    "ecdsa",
+    "acvp",
+    "fips-203",
+    "fips-204",
+    "ml-kem",
+    "input-validation"
   ]
 }
