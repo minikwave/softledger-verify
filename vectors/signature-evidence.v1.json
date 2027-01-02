@@ -1,0 +1,472 @@
+{
+  "schema": "softledger-verify.signature-evidence-vector.v1",
+  "module": "signature-evidence",
+  "source": {
+    "standard": "Verifiable Abstention receipt draft v3.1.0-draft (2027-01-01): low-s ECDSA signature evidence and the error names InvalidSignature / ATTESTATION_SIGNATURE_INVALID / ATTESTATION_NOT_YET_VALID",
+    "provenance": "Synthetic fixtures generated 2027-01-02 KST from throwaway secp256k1 keys derived from public labels. No private key material is stored in this file and no real asset or account is involved. Rows SE-05..SE-08 mirror the Verifiable Abstention receipt draft v3.1.0 V42-V45 shapes (wrong signer / high-s for receipt and attestation)."
+  },
+  "semantics": {
+    "precedence": [
+      "UNKNOWN (input not sufficient: role, digest, expected signer, signature absent)",
+      "SIGNATURE_LENGTH",
+      "SIGNATURE_ZERO_RS (r or s outside [1, n - 1])",
+      "SIGNATURE_HIGH_S (s > n / 2)",
+      "SIGNATURE_V_RANGE (v not in {0, 1, 27, 28})",
+      "SIGNATURE_RECOVERY_FAILED (r is not a curve x coordinate, or the recovered point is infinity)",
+      "SIGNATURE_SIGNER_MISMATCH (recovered address != expected signer)",
+      "VALID"
+    ],
+    "onlyValidIsTrue": "Only VALID has valid: true. INVALID and UNKNOWN both fail closed.",
+    "ercLabels": {
+      "receipt": "InvalidSignature",
+      "attestation": "ATTESTATION_SIGNATURE_INVALID"
+    }
+  },
+  "vectors": [
+    {
+      "id": "SE-01-valid-receipt",
+      "description": "A 65-byte low-s signature by the expected signer over the digest -> VALID (role receipt)",
+      "input": {
+        "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+        "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c40577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a01",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "VALID",
+        "valid": true,
+        "reason": null,
+        "ercLabel": null,
+        "recoveredAddress": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723",
+        "signerMatched": true,
+        "lowS": true,
+        "signatureBytes": 65,
+        "role": "receipt"
+      }
+    },
+    {
+      "id": "SE-02-valid-v-27-28",
+      "description": "The Ethereum v form (27/28) is the same recovery id; still VALID",
+      "input": {
+        "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+        "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c40577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a1c",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "VALID",
+        "valid": true,
+        "reason": null,
+        "ercLabel": null,
+        "recoveredAddress": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723",
+        "signerMatched": true,
+        "lowS": true
+      }
+    },
+    {
+      "id": "SE-03-valid-uppercase-no-prefix",
+      "description": "Uppercase hex without the 0x prefix normalizes to the same evidence -> VALID",
+      "input": {
+        "digestHex": "00CD06BAD63FBDB75D6E93240B4761BA119F8F864C0A805BCE45F7A468812193",
+        "signatureHex": "74EFB9DDC314D81951B3B6871BFB2CCAFEE2B4CFE6D39CD6BF18DA1C515534C40577295463745E2419C128CD5A3ADA8A649C8ECCE99B65DA93F4DF303AE4536A01",
+        "expectedSigner": "9FF572C18C5206ED6505F2F2DE22B2316F2B1723"
+      },
+      "expect": {
+        "status": "VALID",
+        "valid": true,
+        "reason": null,
+        "ercLabel": null,
+        "recoveredAddress": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723",
+        "signerMatched": true,
+        "lowS": true
+      }
+    },
+    {
+      "id": "SE-04-valid-attestation",
+      "description": "The same rules apply to an attestation signature (role attestation) -> VALID",
+      "input": {
+        "digestHex": "0xf96d66d0b086aea3d1889ba014f744ea55adad041033b49d0e1813f9f9fcd0e4",
+        "signatureHex": "0x05b01a06d7096215ef5b7d9525734a8f0ec235559125e7cbb70608021046d08d0d5056929b2ab867a69c3e5402c94203b6b7c72d22496dfbb99358bc092ddcdb00",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723",
+        "role": "attestation"
+      },
+      "expect": {
+        "status": "VALID",
+        "valid": true,
+        "reason": null,
+        "ercLabel": null,
+        "recoveredAddress": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723",
+        "signerMatched": true,
+        "lowS": true,
+        "role": "attestation"
+      }
+    },
+    {
+      "id": "SE-05-wrong-signer-receipt",
+      "description": "Verifiable Abstention receipt draft V42 shape: a valid signature over the digest by another key -> INVALID SIGNATURE_SIGNER_MISMATCH, InvalidSignature",
+      "input": {
+        "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+        "signatureHex": "0x182d1edb3a343a9832431848aa1567f09e9990ce2cf841da0df3c92a2ddf9ef021a8c0e48f5fda508a0a851fc692ceacfe762084289b4b72a6626f58f124c6d501",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "INVALID",
+        "valid": false,
+        "reason": "SIGNATURE_SIGNER_MISMATCH",
+        "ercLabel": "InvalidSignature",
+        "recoveredAddress": "0xb52ba897cf1f6c41e6f3153a88125abe0dfcc754",
+        "signerMatched": false,
+        "lowS": true
+      }
+    },
+    {
+      "id": "SE-06-high-s-receipt",
+      "description": "Verifiable Abstention receipt draft V43 shape: the high-s form (s' = n - s, v flipped) of the signer's own signature -> INVALID SIGNATURE_HIGH_S, InvalidSignature (ecrecover alone would return the signer)",
+      "input": {
+        "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+        "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c4fa88d6ab9c8ba1dbe63ed732a5c5257456124e19c5ad3a612bdd7f5c9551edd700",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "INVALID",
+        "valid": false,
+        "reason": "SIGNATURE_HIGH_S",
+        "ercLabel": "InvalidSignature",
+        "signerMatched": null,
+        "lowS": false
+      }
+    },
+    {
+      "id": "SE-07-wrong-signer-attestation",
+      "description": "Verifiable Abstention receipt draft V44 shape: attestation signature by another key -> INVALID SIGNATURE_SIGNER_MISMATCH, ATTESTATION_SIGNATURE_INVALID",
+      "input": {
+        "digestHex": "0xf96d66d0b086aea3d1889ba014f744ea55adad041033b49d0e1813f9f9fcd0e4",
+        "signatureHex": "0x495b6d120b731807715e6c063c0a92034e2490b53afcd164c196b496d98ef1d47c8e02025ddcd0864854ddcc43d188ea3eaf42ebd85652e9c97cc37edcc4420001",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723",
+        "role": "attestation"
+      },
+      "expect": {
+        "status": "INVALID",
+        "valid": false,
+        "reason": "SIGNATURE_SIGNER_MISMATCH",
+        "ercLabel": "ATTESTATION_SIGNATURE_INVALID",
+        "recoveredAddress": "0xb52ba897cf1f6c41e6f3153a88125abe0dfcc754",
+        "signerMatched": false,
+        "lowS": true
+      }
+    },
+    {
+      "id": "SE-08-high-s-attestation",
+      "description": "Verifiable Abstention receipt draft V45 shape: high-s attestation signature -> INVALID SIGNATURE_HIGH_S, ATTESTATION_SIGNATURE_INVALID",
+      "input": {
+        "digestHex": "0xf96d66d0b086aea3d1889ba014f744ea55adad041033b49d0e1813f9f9fcd0e4",
+        "signatureHex": "0x05b01a06d7096215ef5b7d9525734a8f0ec235559125e7cbb70608021046d08df2afa96d64d547985963c1abfd36bdfb03f715b98cff3240063f05d0c708646601",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723",
+        "role": "attestation"
+      },
+      "expect": {
+        "status": "INVALID",
+        "valid": false,
+        "reason": "SIGNATURE_HIGH_S",
+        "ercLabel": "ATTESTATION_SIGNATURE_INVALID",
+        "signerMatched": null,
+        "lowS": false
+      }
+    },
+    {
+      "id": "SE-09-tampered-digest",
+      "description": "The same signature graded against a different digest recovers another address -> INVALID SIGNATURE_SIGNER_MISMATCH",
+      "input": {
+        "digestHex": "0x122de5920bb7151f2714beadfa194f6d75cf010f3a720e10b230bab5084d5d87",
+        "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c40577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a01",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "INVALID",
+        "valid": false,
+        "reason": "SIGNATURE_SIGNER_MISMATCH",
+        "ercLabel": "InvalidSignature",
+        "signerMatched": false,
+        "lowS": true
+      }
+    },
+    {
+      "id": "SE-10-signature-64-bytes",
+      "description": "Length is not verification: 64 bytes (no v byte) -> INVALID SIGNATURE_LENGTH",
+      "input": {
+        "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+        "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c40577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "INVALID",
+        "valid": false,
+        "reason": "SIGNATURE_LENGTH",
+        "ercLabel": "InvalidSignature",
+        "signatureBytes": 64,
+        "lowS": null
+      }
+    },
+    {
+      "id": "SE-11-signature-66-bytes",
+      "description": "66 bytes -> INVALID SIGNATURE_LENGTH",
+      "input": {
+        "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+        "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c40577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a0100",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "INVALID",
+        "valid": false,
+        "reason": "SIGNATURE_LENGTH",
+        "ercLabel": "InvalidSignature",
+        "signatureBytes": 66,
+        "lowS": null
+      }
+    },
+    {
+      "id": "SE-12-signature-not-hex",
+      "description": "Non-hex signature body -> INVALID SIGNATURE_LENGTH with signatureHex null",
+      "input": {
+        "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+        "signatureHex": "0xzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "INVALID",
+        "valid": false,
+        "reason": "SIGNATURE_LENGTH",
+        "ercLabel": "InvalidSignature",
+        "signatureHex": null,
+        "signatureBytes": null,
+        "lowS": null
+      }
+    },
+    {
+      "id": "SE-13-r-zero",
+      "description": "r = 0 is outside [1, n - 1] -> INVALID SIGNATURE_ZERO_RS (precedes low-s, v and recovery)",
+      "input": {
+        "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+        "signatureHex": "0x00000000000000000000000000000000000000000000000000000000000000000577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a01",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "INVALID",
+        "valid": false,
+        "reason": "SIGNATURE_ZERO_RS",
+        "ercLabel": "InvalidSignature",
+        "lowS": true
+      }
+    },
+    {
+      "id": "SE-14-s-zero",
+      "description": "s = 0 is outside [1, n - 1] -> INVALID SIGNATURE_ZERO_RS",
+      "input": {
+        "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+        "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c4000000000000000000000000000000000000000000000000000000000000000001",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "INVALID",
+        "valid": false,
+        "reason": "SIGNATURE_ZERO_RS",
+        "ercLabel": "InvalidSignature",
+        "lowS": true
+      }
+    },
+    {
+      "id": "SE-15-r-equals-n",
+      "description": "r = n is not a scalar in [1, n - 1] -> INVALID SIGNATURE_ZERO_RS",
+      "input": {
+        "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+        "signatureHex": "0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd03641410577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a01",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "INVALID",
+        "valid": false,
+        "reason": "SIGNATURE_ZERO_RS",
+        "ercLabel": "InvalidSignature"
+      }
+    },
+    {
+      "id": "SE-16-s-equals-n",
+      "description": "s = n is out of range (not merely high-s) -> INVALID SIGNATURE_ZERO_RS before the low-s rule",
+      "input": {
+        "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+        "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c4fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd036414101",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "INVALID",
+        "valid": false,
+        "reason": "SIGNATURE_ZERO_RS",
+        "ercLabel": "InvalidSignature",
+        "lowS": false
+      }
+    },
+    {
+      "id": "SE-17-v-out-of-range-2",
+      "description": "v byte 2 is not 0, 1, 27 or 28 -> INVALID SIGNATURE_V_RANGE",
+      "input": {
+        "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+        "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c40577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a02",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "INVALID",
+        "valid": false,
+        "reason": "SIGNATURE_V_RANGE",
+        "ercLabel": "InvalidSignature",
+        "lowS": true
+      }
+    },
+    {
+      "id": "SE-18-v-out-of-range-29",
+      "description": "v byte 29 is not 0, 1, 27 or 28 -> INVALID SIGNATURE_V_RANGE",
+      "input": {
+        "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+        "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c40577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a1d",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "INVALID",
+        "valid": false,
+        "reason": "SIGNATURE_V_RANGE",
+        "ercLabel": "InvalidSignature",
+        "lowS": true
+      }
+    },
+    {
+      "id": "SE-19-r-not-on-curve",
+      "description": "r is not the x coordinate of a curve point (x^3 + 7 is a non-residue) -> INVALID SIGNATURE_RECOVERY_FAILED",
+      "input": {
+        "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+        "signatureHex": "0x00000000000000000000000000000000000000000000000000000000000000050577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a00",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "INVALID",
+        "valid": false,
+        "reason": "SIGNATURE_RECOVERY_FAILED",
+        "ercLabel": "InvalidSignature",
+        "recoveredAddress": null,
+        "lowS": true
+      }
+    },
+    {
+      "id": "SE-20-digest-invalid",
+      "description": "A digest that is not 32 bytes -> UNKNOWN DIGEST_INVALID (insufficient input, not a verdict on the signature)",
+      "input": {
+        "digestHex": "0x1234",
+        "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c40577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a01",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "UNKNOWN",
+        "valid": false,
+        "reason": "DIGEST_INVALID",
+        "ercLabel": null
+      }
+    },
+    {
+      "id": "SE-21-digest-missing",
+      "description": "Missing digest -> UNKNOWN DIGEST_INVALID",
+      "input": {
+        "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c40577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a01",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "UNKNOWN",
+        "valid": false,
+        "reason": "DIGEST_INVALID",
+        "ercLabel": null
+      }
+    },
+    {
+      "id": "SE-22-digest-whitespace-padded",
+      "description": "A whitespace-padded digest is rejected, never trimmed -> UNKNOWN DIGEST_INVALID",
+      "input": {
+        "digestHex": " 0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193 ",
+        "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c40577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a01",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "UNKNOWN",
+        "valid": false,
+        "reason": "DIGEST_INVALID",
+        "ercLabel": null
+      }
+    },
+    {
+      "id": "SE-23-signer-invalid",
+      "description": "An expected signer that is not a 20-byte address -> UNKNOWN SIGNER_INVALID",
+      "input": {
+        "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+        "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c40577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a01",
+        "expectedSigner": "0x1234"
+      },
+      "expect": {
+        "status": "UNKNOWN",
+        "valid": false,
+        "reason": "SIGNER_INVALID",
+        "ercLabel": null
+      }
+    },
+    {
+      "id": "SE-24-signature-missing",
+      "description": "No signature supplied -> UNKNOWN SIGNATURE_MISSING (absence of evidence is not a refusal)",
+      "input": {
+        "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+        "signatureHex": null,
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "UNKNOWN",
+        "valid": false,
+        "reason": "SIGNATURE_MISSING",
+        "ercLabel": null
+      }
+    },
+    {
+      "id": "SE-25-signature-empty",
+      "description": "An empty signature string -> UNKNOWN SIGNATURE_MISSING",
+      "input": {
+        "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+        "signatureHex": "",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723"
+      },
+      "expect": {
+        "status": "UNKNOWN",
+        "valid": false,
+        "reason": "SIGNATURE_MISSING",
+        "ercLabel": null
+      }
+    },
+    {
+      "id": "SE-26-role-invalid",
+      "description": "An unknown role is not silently treated as receipt -> UNKNOWN ROLE_INVALID",
+      "input": {
+        "digestHex": "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+        "signatureHex": "0x74efb9ddc314d81951b3b6871bfb2ccafee2b4cfe6d39cd6bf18da1c515534c40577295463745e2419c128cd5a3ada8a649c8ecce99b65da93f4df303ae4536a01",
+        "expectedSigner": "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723",
+        "role": "evaluator"
+      },
+      "expect": {
+        "status": "UNKNOWN",
+        "valid": false,
+        "reason": "ROLE_INVALID",
+        "ercLabel": null
+      }
+    },
+    {
+      "id": "SE-27-input-not-object",
+      "description": "A non-object input -> UNKNOWN INPUT_INVALID",
+      "input": null,
+      "expect": {
+        "status": "UNKNOWN",
+        "valid": false,
+        "reason": "INPUT_INVALID",
+        "ercLabel": null
+      }
+    }
+  ]
+}

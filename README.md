@@ -45,12 +45,13 @@ an RPC URL or customer data.
 | Settlement asset descriptor | `@softledgers/verify/settlement-asset` | Which asset settles a payment: only `officiality: "OFFICIAL"` can be settled; `TEST` and `UNOFFICIAL` are `SETTLEMENT_ASSET_UNAVAILABLE` (HOLD) |
 | Cross-chain receipt | `@softledgers/verify/cross-chain-receipt` | One payment event across an execution leg, an optional settlement record and an optional anchor on an evidence chain: `SETTLED` only when an official asset leg is accepted and final and the optional anchor matches; `RECONCILED` without an anchor; everything else `HOLD`, never a bridge claim |
 | Bounded wait | `@softledgers/verify/bounded-wait` | A counting permit pool whose waiters always carry a positive finite `timeoutMs`: a saturated pool answers `TIMEOUT` after the bound, a rejected precheck consumes no permit, and cleanup is awaited before the permit is released |
-| WIMSE receiver verdict | `@softledgers/verify/wimse-receiver-verdict` | Four states for a delegated authorization: `ALLOW` / `REFUSE` / `STALE` / `NOT_EVALUABLE`, precedence proven mismatch → stale → unknown → allow; only `ALLOW` carries an effect, `NOT_EVALUABLE` asks a person, and `STALE` + `NOT_EVALUABLE` join the audit outcome list beside `ALLOW` / `REFUSE` |
+| WIMSE receiver verdict | `@softledgers/verify/wimse-receiver-verdict` | Four states for a delegated authorization: `ALLOW` / `REFUSE` / `STALE` / `NOT_EVALUABLE`, precedence proven mismatch → stale → unknown → allow; only `ALLOW` carries an effect, `NOT_EVALUABLE` asks a person, and `STALE` + `NOT_EVALUABLE` join the audit outcome list beside `ALLOW` / `REFUSE`. v0.5.0-draft adds the `validFrom` / `notBefore` freshness boundary (`NOT_YET_VALID` → `NOT_EVALUABLE`, no effect) and optional `signatureEvidence` grading (a conflict between `signature` and the graded evidence fails closed) |
 | WIMSE field_bindings | `@softledgers/verify/wimse-field-bindings` | Declarative `field_bindings` as RFC 6901 JSON Pointers: closed argument surface, `null` vs absent, whitespace-only strings, prototype traversal, fixed reason precedence, and `uses_remaining` (a new attempt does not create a new use) |
 | NIST PQC transition guard | `@softledgers/verify/pqc-transition-guard` | Transition dates from NIST CSRC (EC under 384 bits deprecated 2026-12-30, disallowed after 2027-12-31), ML-DSA parameter-set pins (`ML-DSA-44` published WD vs `ML-DSA-65` editor's draft), JOSE composite `-07` removed algorithms, and per-hop algorithm visibility |
 | Handoff profile (v0.4.0) | `@softledgers/verify/handoff-profile` | The profile layer over the receiver verdict: `approver_id` missing (NOT_EVALUABLE) vs a different account (REFUSE), two-sided `required_fields` from a receiver-pinned table (record additions only; a narrowed list is `required_fields_narrowed`, provenance in `requirementTableSource` / `requirementTableDigest`), unknown `scenario` never throws, `change_recorded_at` vs `performed_at` order (same second needs a sequence), authority at dispatch under the receiver's `revocationPolicy` (default `strict` = `at_dispatch`; a record's own `revocation_policy` is ignored or refused), a proven `exact` clock required (`clock_basis_not_proven`), a conflicting unattributed later approval → `HOLD_RECONFIRM` (`conflicting_unattributed_approval`), and a closed shape reporting `unknown_field` |
 | Two-level verdict (v0.5.0-draft) | `@softledgers/verify/two-level-verdict` | Separates the bare conformance verdict (`final_verdict`: `PASS` / `FAIL` / `INCONCLUSIVE`, no parenthesised gloss) from the enforcement decision (`permit` / `remediate` / `block` / `escalate` / `indeterminate`): `INCONCLUSIVE` → `indeterminate` and nothing else, `indeterminate` is not `permit` (only `permit` carries an effect), a record cannot select its own decision, and `checkReasonSupport` rejects a recorded reason the record's evidence contradicts (the WG2 negative control) |
 | Evidence binding (v0.5.0-draft) | `@softledgers/verify/evidence-binding` | Binds a finding to the exact bytes of its line range (sha256 over lines joined with `\n` plus one trailing `\n`) and to the pinned rule-set digest and tool revision: `BOUND` / `DIGEST_MISMATCH` / `RANGE_OUT_OF_BOUNDS` / `RULE_REVISION_UNPINNED` / `NOT_EVALUABLE`; only `BOUND` is true |
+| Signature evidence (v0.5.0-draft) | `@softledgers/verify/signature-evidence` | Grades a 65-byte secp256k1 ECDSA signature: `VALID` only when `r`,`s` are in `[1, n − 1]`, `s <= n / 2` (low-s), `v` is 0/1/27/28, recovery yields a curve point and the recovered address equals the expected signer; `INVALID` reasons `SIGNATURE_LENGTH`, `SIGNATURE_ZERO_RS`, `SIGNATURE_HIGH_S`, `SIGNATURE_V_RANGE`, `SIGNATURE_RECOVERY_FAILED`, `SIGNATURE_SIGNER_MISMATCH` with the draft error label (`InvalidSignature` / `ATTESTATION_SIGNATURE_INVALID`); `UNKNOWN` for insufficient input. Pure JS keccak-256 + secp256k1 recovery, zero dependencies |
 
 Every module ships with JSON test vectors under `vectors/` and a JSON Schema
 under `schemas/` where a record shape is defined.
@@ -118,7 +119,7 @@ Precedence `REFUSE` > `HOLD_RECONFIRM` > `NOT_EVALUABLE` > `ALLOW`; only
 `ALLOW` carries an effect. No v0.3.0 module changes behaviour; see
 [`docs/HANDOFF-PROFILE.md`](docs/HANDOFF-PROFILE.md).
 
-Version 0.5.0-draft adds two modules. `two-level-verdict` separates the bare
+Version 0.5.0-draft adds three modules. `two-level-verdict` separates the bare
 conformance verdict (`final_verdict`: `PASS` / `FAIL` / `INCONCLUSIVE`) from
 the enforcement decision (`permit` / `remediate` / `block` / `escalate` /
 `indeterminate`): `INCONCLUSIVE` maps to `indeterminate` and nothing else, an
@@ -126,9 +127,17 @@ the enforcement decision (`permit` / `remediate` / `block` / `escalate` /
 by the record's own evidence (`checkReasonSupport`). `evidence-binding` ties a
 finding to the exact bytes of its line range (sha256) and to the rule-set
 digest and tool revision that produced it (`BOUND`, `DIGEST_MISMATCH`,
-`RANGE_OUT_OF_BOUNDS`, `RULE_REVISION_UNPINNED`, `NOT_EVALUABLE`). No earlier
-module changes behaviour; see [`docs/TWO-LEVEL-VERDICT.md`](docs/TWO-LEVEL-VERDICT.md)
-and [`docs/EVIDENCE-BINDING.md`](docs/EVIDENCE-BINDING.md).
+`RANGE_OUT_OF_BOUNDS`, `RULE_REVISION_UNPINNED`, `NOT_EVALUABLE`).
+`signature-evidence` grades a 65-byte secp256k1 signature — length is not
+verification: low-s (`s <= n / 2`), `r`/`s` range, `v` range, signer recovery
+and the expected signer are checked in a fixed order (`VALID`, `INVALID`,
+`UNKNOWN`; `InvalidSignature` / `ATTESTATION_SIGNATURE_INVALID` labels), with
+pure-JS keccak-256 and secp256k1 recovery. Additively, the receiver verdict
+gains the `validFrom` / `notBefore` boundary (`NOT_YET_VALID` →
+`NOT_EVALUABLE`) and the optional `signatureEvidence` input. No earlier module
+changes behaviour; see [`docs/TWO-LEVEL-VERDICT.md`](docs/TWO-LEVEL-VERDICT.md),
+[`docs/EVIDENCE-BINDING.md`](docs/EVIDENCE-BINDING.md) and
+[`docs/SIGNATURE-EVIDENCE.md`](docs/SIGNATURE-EVIDENCE.md).
 
 Only the finality state machine is adapted from an existing SoftLedger Engine
 module (`finality.ts`). The four verification modules are new reference
@@ -440,6 +449,9 @@ const result = evaluateReceiverVerdict({
 // unknown provenance, incomplete chain, a hop without an algorithm, or unknown
 //   signature / identity / scope / policy / freshness -> "NOT_EVALUABLE"
 //   (for example ALGORITHM_NOT_VISIBLE), effectCount 0, askPerson true
+// freshness.validFrom (alias notBefore): evaluatedAt before the start -> "NOT_EVALUABLE" NOT_YET_VALID
+// signatureEvidence: { digestHex, signatureHex, expectedSigner, role } or a gradeSignatureEvidence
+//   result -> VALID / INVALID / UNKNOWN; conflicts with signature fail closed
 ```
 
 Precedence is fixed: a proven mismatch (REFUSE) first, then proven staleness
@@ -579,6 +591,38 @@ const graded = gradeEvidenceOccurrence(occurrence, {
 Covered bytes are the covered lines joined with `\n` plus one trailing `\n`;
 `path` is a POSIX relative path. Only `BOUND` is true. See
 [`docs/EVIDENCE-BINDING.md`](docs/EVIDENCE-BINDING.md).
+
+### Signature evidence (v0.5.0-draft)
+
+```js
+import {
+  gradeSignatureEvidence,
+  recoverSignerAddress,
+  keccak256,
+} from "@softledgers/verify/signature-evidence";
+
+const graded = gradeSignatureEvidence({
+  digestHex: "0x00cd06bad63fbdb75d6e93240b4761ba119f8f864c0a805bce45f7a468812193",
+  signatureHex: "0x74efb9dd…6a01",   // 65 bytes: r || s || v
+  expectedSigner: "0x9ff572c18c5206ed6505f2f2de22b2316f2b1723",
+  role: "receipt",                  // "receipt" (default) | "attestation"
+});
+// graded.status === "VALID", graded.valid === true, graded.lowS === true
+// high-s (s > n / 2) -> INVALID SIGNATURE_HIGH_S, ercLabel "InvalidSignature"
+// another key -> INVALID SIGNATURE_SIGNER_MISMATCH (recoveredAddress names it)
+// not 65 bytes -> INVALID SIGNATURE_LENGTH; v not 0/1/27/28 -> SIGNATURE_V_RANGE
+// r or s outside [1, n - 1] -> SIGNATURE_ZERO_RS; r not on curve -> SIGNATURE_RECOVERY_FAILED
+// missing/malformed digest or signer -> UNKNOWN (never VALID, never a verdict on the signature)
+// role "attestation" -> ercLabel "ATTESTATION_SIGNATURE_INVALID"
+
+recoverSignerAddress(digestHex, signatureHex);
+// { address: "0x…", reason: null, lowS: true }
+```
+
+Only `VALID` is true. `INVALID` is a proven signature failure; `UNKNOWN` is not
+enough input to evaluate. `keccak256` is Ethereum Keccak-256 (not SHA3-256),
+implemented with BigInt and zero dependencies. See
+[`docs/SIGNATURE-EVIDENCE.md`](docs/SIGNATURE-EVIDENCE.md).
 
 ### WIMSE field_bindings and uses_remaining
 
@@ -728,9 +772,11 @@ canTransitionFinality("SETTLED", "FAILED");         // false
 | `vectors/handoff-profile.v1.json` | 64 handoff profile rows: clean baseline (clock exact), approver_id missing / mismatch, required_fields on either or both sides, a narrowed record required_fields list, value mismatch, unknown scenario, closed shape and closed:false, change_recorded_at before / after / same-second without a sequence, authority at dispatch / at approval (receiver option) / same-second, conflicting unattributed approval and reconfirmation, precedence, malformed records |
 | `vectors/two-level-verdict.v1.json` | 14 verdict rows (AO-1 FAIL→block, AO-2 PASS→permit, AO-3 INCONCLUSIVE→indeterminate, annotated and padded verdicts rejected, record-requested decisions rejected, FAIL receiver mapping to remediate / escalate and invalid mappings to block, unknown/missing verdicts fail closed) + 7 reason-support rows including the Lei negative control (F / T-A originals supported, both swapped reasons `REASON_NOT_SUPPORTED` with the decision unchanged, incomplete evidence, undefined reason, missing recorded reason) |
 | `vectors/evidence-binding.v1.json` | 19 binding rows: BOUND for a line range and a single line, one-byte tamper → DIGEST_MISMATCH, range past EOF → RANGE_OUT_OF_BOUNDS, missing rule-set digest / tool revision / pin or unequal pin → RULE_REVISION_UNPINNED, incomplete pin / invalid path / range / sha / missing source / source path mismatch → NOT_EVALUABLE, CRLF and no-trailing-newline normalization |
+| `vectors/signature-evidence.v1.json` | 27 signature grading rows: VALID for a receipt and an attestation signature, v 27/28 and uppercase/no-prefix forms, wrong signer and high-s (receipt and attestation) → INVALID with `InvalidSignature` / `ATTESTATION_SIGNATURE_INVALID`, tampered digest, 64/66 bytes, non-hex, r/s zero and out of range, v out of range, r not on curve, malformed/missing digest, signer, signature and role → UNKNOWN |
+| `vectors/wimse-receiver-verdict-v05.v1.json` | 21 additive receiver rows: `validFrom` / `notBefore` boundary (before → `NOT_YET_VALID`, at start inclusive, at end exclusive, malformed/inverted/empty/conflicting window → `FRESHNESS_UNKNOWN`), `signatureEvidence` goldens (valid, high-s, wrong signer, unknown, conflicts with `signature`, re-graded result, forged claimed status, attestation label) |
 
-Vector provenance notes are inside each file. No key material or signature
-bytes are included.
+Vector provenance notes are inside each file. No private key material is
+included: the signature vectors use synthetic signatures over public labels.
 
 ## What stays closed
 
@@ -788,6 +834,10 @@ The exact rule-to-code mapping is in
   1.1.0, 2027-01-01/02) — evidence binding: line-range sha256 over the covered
   bytes plus rule-set digest and tool revision, so an occurrence can be
   replayed against the same bytes under the same rules.
+- Verifiable Abstention receipt draft `v3.1.0-draft` (2027-01-01) — signature
+  evidence: low-s ECDSA (s ≤ n/2), signer recovery, fixed error names
+  (`InvalidSignature`, `ATTESTATION_SIGNATURE_INVALID`) and the
+  `ATTESTATION_NOT_YET_VALID` window as the receiver `NOT_YET_VALID` boundary.
 
 ## Naming and license
 

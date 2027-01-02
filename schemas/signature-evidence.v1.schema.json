@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://softledger-verify.local/schemas/signature-evidence.v1.schema.json",
+  "title": "Signature evidence v1",
+  "description": "Output of gradeSignatureEvidence. VALID means the 65-byte secp256k1 signature is low-s, recovers to a curve point, and the recovered address equals the expected signer. INVALID is a proven signature failure (SIGNATURE_LENGTH, SIGNATURE_ZERO_RS, SIGNATURE_HIGH_S, SIGNATURE_V_RANGE, SIGNATURE_RECOVERY_FAILED, SIGNATURE_SIGNER_MISMATCH); ercLabel names the Verifiable Abstention receipt draft v3.1.0 error (InvalidSignature for a receipt, ATTESTATION_SIGNATURE_INVALID for an attestation). UNKNOWN is insufficient input (DIGEST_INVALID, SIGNER_INVALID, SIGNATURE_MISSING, ROLE_INVALID, INPUT_INVALID). Only VALID has valid: true.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "valid",
+    "reason",
+    "reasons",
+    "ercLabel",
+    "digestHex",
+    "signatureHex",
+    "expectedSigner",
+    "recoveredAddress",
+    "signerMatched",
+    "lowS",
+    "signatureBytes",
+    "role"
+  ],
+  "properties": {
+    "schema": { "const": "softledger-verify.signature-evidence.v1" },
+    "status": { "enum": ["VALID", "INVALID", "UNKNOWN"] },
+    "valid": { "type": "boolean" },
+    "reason": {
+      "type": ["string", "null"],
+      "enum": [
+        null,
+        "SIGNATURE_LENGTH",
+        "SIGNATURE_ZERO_RS",
+        "SIGNATURE_HIGH_S",
+        "SIGNATURE_V_RANGE",
+        "SIGNATURE_RECOVERY_FAILED",
+        "SIGNATURE_SIGNER_MISMATCH",
+        "INPUT_INVALID",
+        "DIGEST_INVALID",
+        "SIGNER_INVALID",
+        "SIGNATURE_MISSING",
+        "ROLE_INVALID"
+      ]
+    },
+    "reasons": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "ercLabel": {
+      "enum": [null, "InvalidSignature", "ATTESTATION_SIGNATURE_INVALID"]
+    },
+    "digestHex": {
+      "type": ["string", "null"],
+      "pattern": "^0x[0-9a-f]{64}$"
+    },
+    "signatureHex": {
+      "type": ["string", "null"],
+      "pattern": "^0x[0-9a-f]*$"
+    },
+    "expectedSigner": {
+      "type": ["string", "null"],
+      "pattern": "^0x[0-9a-f]{40}$"
+    },
+    "recoveredAddress": {
+      "type": ["string", "null"],
+      "pattern": "^0x[0-9a-f]{40}$"
+    },
+    "signerMatched": { "type": ["boolean", "null"] },
+    "lowS": { "type": ["boolean", "null"] },
+    "signatureBytes": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "role": { "enum": [null, "receipt", "attestation"] }
+  }
+}

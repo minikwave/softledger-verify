@@ -20,6 +20,7 @@
  *   handoff-profile        handoff profile layer: approver_id, receiver-pinned required_fields (table provenance), scenario, change record order, exact clock, authority at dispatch
  *   two-level-verdict      bare final_verdict (PASS / FAIL / INCONCLUSIVE) beside the enforcement decision (permit / remediate / block / escalate / indeterminate), indeterminate ≠ permit, reason support
  *   evidence-binding       bind a finding to the exact line-range bytes (sha256) and the pinned rule-set digest / tool revision
+ *   signature-evidence     grade a 65-byte secp256k1 ECDSA signature: low-s, signer recovery, fixed Verifiable Abstention receipt draft labels
  */
 
 export * from "./x402-settlement.js";
@@ -40,3 +41,4 @@ export * from "./pqc-transition-guard.js";
 export * from "./handoff-profile.js";
 export * from "./two-level-verdict.js";
 export * from "./evidence-binding.js";
+export * from "./signature-evidence.js";

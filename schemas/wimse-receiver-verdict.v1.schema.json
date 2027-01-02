@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://softledger-verify.local/schemas/wimse-receiver-verdict.v1.schema.json",
   "title": "WIMSE receiver verdict v1",
-  "description": "Output of evaluateReceiverVerdict. Four states: ALLOW (all prerequisites proven and satisfied, one effect), REFUSE (a proven mismatch), STALE (evidence proven past its validity instant), NOT_EVALUABLE (a prerequisite is missing or unknown; no effect, ask a person). Precedence REFUSE > STALE > NOT_EVALUABLE > ALLOW. NOT_EVALUABLE and STALE are first-class audit outcomes beside ALLOW and REFUSE.",
+  "description": "Output of evaluateReceiverVerdict. Four states: ALLOW (all prerequisites proven and satisfied, one effect), REFUSE (a proven mismatch), STALE (evidence proven past its validity instant), NOT_EVALUABLE (a prerequisite is missing, unknown or not yet valid; no effect, ask a person). Precedence REFUSE > STALE > NOT_EVALUABLE > ALLOW. NOT_EVALUABLE and STALE are first-class audit outcomes beside ALLOW and REFUSE. freshness NOT_YET_VALID (evaluatedAt before the validFrom/notBefore start boundary) is NOT_EVALUABLE with reason NOT_YET_VALID. signatureEvidence is the signature-evidence grade when supplied, else null.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -21,6 +21,7 @@
     "algorithmsVisible",
     "hopAlgorithms",
     "signature",
+    "signatureEvidence",
     "identity",
     "scope",
     "policy",
@@ -49,9 +50,10 @@
       "items": { "type": ["string", "null"] }
     },
     "signature": { "enum": ["VALID", "INVALID", "UNKNOWN"] },
+    "signatureEvidence": { "type": ["object", "null"] },
     "identity": { "enum": ["MATCH", "MISMATCH", "UNKNOWN"] },
     "scope": { "enum": ["SATISFIED", "VIOLATED", "UNKNOWN"] },
     "policy": { "enum": ["PERMITTED", "DENIED", "UNKNOWN"] },
-    "freshness": { "enum": ["FRESH", "STALE", "UNKNOWN"] }
+    "freshness": { "enum": ["FRESH", "STALE", "NOT_YET_VALID", "UNKNOWN"] }
   }
 }
