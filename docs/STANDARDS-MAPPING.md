@@ -258,7 +258,50 @@ in [`PQC-TRANSITION-GUARD.md`](PQC-TRANSITION-GUARD.md).
 | Missing or unparsable evaluation instant → `UNKNOWN`; unknown label → `UNKNOWN` | `EVALUATED_AT_INVALID`, `ALGORITHM_UNKNOWN` | `PQ-11`, `PQ-12` |
 | ML-DSA parameter-set pins: `ML_DSA_44` published WD, `ML_DSA_65` editor's draft only, `ML_DSA_87` not named | `PQC_ALGORITHM_PINS`, `cryptosuiteParameterScope` | `PQ-13`, `PQ-14` |
 | JOSE composite `-07` keeps five algorithms; `ML-DSA-65-Ed25519` and `ML-DSA-87-Ed448` are `REMOVED_IN_DRAFT_07` | `classifyCompositeAlgorithm` | `CMP-01` … `CMP-08` |
+| Composite signature is valid only when **both** component signatures are VALID; one INVALID leg makes it INVALID, an UNKNOWN or missing leg or unregistered label is NOT_EVALUABLE | `evaluateCompositeSignature` | `CV-01` … `CV-06` |
 | Every delegation hop must show its signature algorithm; a missing label is not visible | `evaluateAlgorithmVisibility` | `VIS-01` … `VIS-03` |
+
+### Reference documents — fixed references vs watched drafts (checked 2027-01-02)
+
+| Document | Status | Dated / expires | Role | Code |
+|---|---|---|---|---|
+| **RFC 9964** — ML-DSA for JOSE and COSE (Standards Track) | published RFC | 2026-05 | **fixed reference**: alg names `ML-DSA-44/65/87`, AKP key type, 32-byte seed private key, empty `ctx` | `PQC_REFERENCE_DOCS.rfc9964` |
+| `draft-ietf-cose-dilithium` | became RFC 9964 (rev 11, 2026-05-20); datatracker page resolves to RFC 9964; no post-RFC revision found on 2027-01-02 | — | watch only; not a second reference beside RFC 9964 | `PQC_REFERENCE_DOCS.coseDilithiumWatch` |
+| `draft-ietf-jose-pq-composite-sigs-07` | Internet-Draft | 2026-11-23 / expires 2027-05-27 | watch only (JOSE/COSE composite) | `PQC_REFERENCE_DOCS.joseCompositeSigs07` |
+| **RFC 10073** — Composite ML-DSA for X.509 | published RFC | 2026-11 | fixed reference (LAMPS profile) | `PQC_REFERENCE_DOCS.rfc10073` |
+| **RFC 10082** — Composite ML-DSA for CMS | published RFC | 2026-11 | fixed reference (LAMPS profile) | `PQC_REFERENCE_DOCS.rfc10082` |
+
+A deployment cites RFC 9964 for ML-DSA in JOSE/COSE, not the draft name. The
+composite draft is tracked, not pinned as the reference: its labels and wire
+format changed between `-06` and `-07` under unchanged `alg` names.
+
+## ACVP / FIPS 203-tr1 / FIPS 204 input validation — `src/pqc-input-validation.js`
+
+Source: FIPS 203 §7.2 (encapsulation key check), §7.3 (decapsulation input
+check); FIPS 204 §3.6.2 (signature length) and Algorithm 8 / Algorithm 21
+(hint decoding); ACVP `draft-celi-acvp-ml-kem-01` and
+`draft-celi-acvp-ml-dsa-01` (2026-12-16; `FIPS203-tr1` / `FIPS204-tr1` test
+revisions add key-check functions); ePrint 2026/3388 (Yuxiang Ji, 2026-12-15,
+"Which Required Checks Can ACVP Detect?" — ACVP vector coverage can miss a
+required check, so a negative input suite is kept beside the ACVP vectors).
+
+| Check (standard text) | Code | Vector |
+|---|---|---|
+| ML-KEM encapsulation key length `384k + 32` | `validateMlKemEncapsulationKey` → `EK_LENGTH` | `MK-04`, `MK-05` |
+| ML-KEM encapsulation key modulus check: every 12-bit value `< q` (3329) | `EK_MODULUS_RANGE` | `MK-02`, `MK-03`, boundary accept `MK-06` |
+| ML-KEM decapsulation key length `768k + 96` and hash check `H(dk[384k : 768k+32]) == dk[768k+32 : 768k+64]` | `validateMlKemDecapsulationKey` → `DK_LENGTH`, `DK_HASH` | `MK-07`, `MK-08`, `MK-09` |
+| ML-KEM ciphertext length `32(du·k + dv)` on every decapsulation | `validateMlKemCiphertext` → `CIPHERTEXT_LENGTH` | `MK-10`, `MK-11`, `MK-12` |
+| ML-DSA signature length `λ/4 + ℓ·32·(1+bitlen(γ1−1)) + ω + k` | `validateMlDsaSignature` → `SIGNATURE_LENGTH` | `DS-04`, `DS-10` |
+| ML-DSA norm bound `‖z‖∞ < γ1 − β` (strict; equality fails) | `NORM_BOUND` | `DS-02`, boundary accept `DS-03` |
+| ML-DSA hint weight: cumulative hint counts never decrease and never exceed `ω` (Algorithm 21 line 4) | `HINT_WEIGHT` | `DS-06`, `DS-07` |
+| ML-DSA hint ordering: indices strictly increase within a polynomial (Algorithm 21 line 9; CVE-2026-24850 repeated index) | `HINT_ORDERING` | `DS-05`, `DS-12` |
+| ML-DSA hint padding: unused hint slots are zero (Algorithm 21 line 17) | `HINT_PADDING` | `DS-08` |
+| Valid controls pass | all checks | `MK-01`, `MK-07`, `MK-12`, `DS-01`, `DS-03`, `DS-09`, `DS-11` |
+
+These validators are input judgments only (no key generation, hashing of
+messages or signature verification). A receipt can record `input_check_failed`
+with the reason beside the ACVP result: a vector pass is not a complete
+verification.
 
 ## W3C Agentproto handoff profile — `src/handoff-profile.js`, `schemas/handoff-profile-verdict.v1.schema.json`
 

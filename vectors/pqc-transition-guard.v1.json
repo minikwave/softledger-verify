@@ -2,7 +2,8 @@
   "schema": "softledger-verify.pqc-transition-guard-vector.v1",
   "source": {
     "topic": "NIST CSRC Cryptographic Algorithm Transitions timelines, last updated 2026-12-30 (supersedes SP 800-131A transition guidance and NIST IR 8547); draft-ietf-jose-pq-composite-sigs-07 (2026-11-23); W3C VCWG Quantum-Resistant Cryptosuites v1.0 as of 2026-12-31",
-    "note": "Dates are UTC instants. 'After December 31, 2027' means disallowed from 2028-01-01T00:00:00Z."
+    "note": "Dates are UTC instants. 'After December 31, 2027' means disallowed from 2028-01-01T00:00:00Z.",
+    "references": "RFC 9964 (May 2026, ML-DSA for JOSE and COSE, fixed reference); draft-ietf-cose-dilithium rev 11 (2026-05-20) published as RFC 9964 (watch only; no post-RFC revision found 2027-01-02); draft-ietf-jose-pq-composite-sigs-07 (2026-11-23, expires 2027-05-27); RFC 10073 / RFC 10082 (November 2026, Composite ML-DSA for X.509 / CMS)"
   },
   "vectors": [
     {
@@ -317,6 +318,124 @@
       "expect": {
         "visible": false,
         "missingHops": []
+      }
+    }
+  ],
+  "compositeVerdicts": [
+    {
+      "id": "CV-01",
+      "description": "composite signature valid only when both legs are VALID",
+      "algorithm": "ML-DSA-44-ES256",
+      "components": [
+        {
+          "type": "PQ",
+          "status": "VALID"
+        },
+        {
+          "type": "TRADITIONAL",
+          "status": "VALID"
+        }
+      ],
+      "expect": {
+        "verdict": "VALID",
+        "reason": "BOTH_COMPONENTS_VALID",
+        "valid": true
+      }
+    },
+    {
+      "id": "CV-02",
+      "description": "PQ leg INVALID and traditional leg VALID: the composite is INVALID",
+      "algorithm": "ML-DSA-44-ES256",
+      "components": [
+        {
+          "type": "PQ",
+          "status": "INVALID"
+        },
+        {
+          "type": "TRADITIONAL",
+          "status": "VALID"
+        }
+      ],
+      "expect": {
+        "verdict": "INVALID",
+        "reason": "COMPONENT_SIGNATURE_INVALID",
+        "valid": false
+      }
+    },
+    {
+      "id": "CV-03",
+      "description": "PQ leg VALID and traditional leg INVALID: the composite is INVALID",
+      "algorithm": "ML-DSA-65-ES256",
+      "components": [
+        {
+          "type": "PQ",
+          "status": "VALID"
+        },
+        {
+          "type": "TRADITIONAL",
+          "status": "INVALID"
+        }
+      ],
+      "expect": {
+        "verdict": "INVALID",
+        "reason": "COMPONENT_SIGNATURE_INVALID",
+        "valid": false
+      }
+    },
+    {
+      "id": "CV-04",
+      "description": "one leg could not be evaluated: not VALID (fail closed)",
+      "algorithm": "ML-DSA-65-ES384",
+      "components": [
+        {
+          "type": "PQ",
+          "status": "VALID"
+        },
+        {
+          "type": "TRADITIONAL",
+          "status": "UNKNOWN"
+        }
+      ],
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "COMPONENT_NOT_EVALUABLE",
+        "valid": false
+      }
+    },
+    {
+      "id": "CV-05",
+      "description": "label removed in draft-07: not registered, not evaluable",
+      "algorithm": "ML-DSA-65-Ed25519",
+      "components": [
+        {
+          "type": "PQ",
+          "status": "VALID"
+        },
+        {
+          "type": "TRADITIONAL",
+          "status": "VALID"
+        }
+      ],
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "ALGORITHM_NOT_REGISTERED",
+        "valid": false
+      }
+    },
+    {
+      "id": "CV-06",
+      "description": "missing traditional leg: not evaluable",
+      "algorithm": "ML-DSA-87-ES384",
+      "components": [
+        {
+          "type": "PQ",
+          "status": "VALID"
+        }
+      ],
+      "expect": {
+        "verdict": "NOT_EVALUABLE",
+        "reason": "COMPONENT_MISSING",
+        "valid": false
       }
     }
   ]

@@ -63,6 +63,75 @@ export const JOSE_COMPOSITE_SIGS_DRAFT_07: {
   readonly wireFormatNote: string;
 };
 
+export const PQC_REFERENCE_DOCS: {
+  readonly rfc9964: {
+    readonly id: "RFC 9964";
+    readonly title: string;
+    readonly published: "2026-05";
+    readonly stream: string;
+    readonly role: "FIXED_REFERENCE";
+    readonly algorithms: readonly ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"];
+    readonly privateKeyForm: string;
+    readonly contextString: string;
+    readonly url: string;
+    readonly supersedesDraft: string;
+  };
+  readonly coseDilithiumWatch: {
+    readonly document: "draft-ietf-cose-dilithium";
+    readonly role: "WATCH_ONLY";
+    readonly lastDraftRevision: "11";
+    readonly lastDraftDated: "2026-05-20";
+    readonly publishedAs: "RFC 9964";
+    readonly expires: null;
+    readonly note: string;
+  };
+  readonly joseCompositeSigs07: {
+    readonly document: "draft-ietf-jose-pq-composite-sigs-07";
+    readonly role: "WATCH_ONLY";
+    readonly dated: "2026-11-23";
+    readonly expires: "2027-05-27";
+    readonly url: string;
+  };
+  readonly rfc10073: {
+    readonly id: "RFC 10073";
+    readonly title: string;
+    readonly published: "2026-11";
+    readonly role: "FIXED_REFERENCE";
+    readonly profile: "X.509";
+    readonly url: string;
+  };
+  readonly rfc10082: {
+    readonly id: "RFC 10082";
+    readonly title: string;
+    readonly published: "2026-11";
+    readonly role: "FIXED_REFERENCE";
+    readonly profile: "CMS";
+    readonly url: string;
+  };
+};
+
+export const COMPOSITE_SIGNATURE_VERDICT: {
+  readonly VALID: "VALID";
+  readonly INVALID: "INVALID";
+  readonly NOT_EVALUABLE: "NOT_EVALUABLE";
+};
+
+export function evaluateCompositeSignature(input?: {
+  algorithm?: string;
+  components?: Array<{ type?: string; status?: string }>;
+}): {
+  schema: typeof PQC_TRANSITION_SCHEMA;
+  algorithm: string | null;
+  algorithmStatus: "REGISTERED" | "REMOVED_IN_DRAFT_07" | "UNKNOWN" | "NOT_COMPOSITE";
+  componentStatus: { PQ: string | null; TRADITIONAL: string | null };
+  verdict: "VALID" | "INVALID" | "NOT_EVALUABLE";
+  valid: boolean;
+  reason: string;
+  failedComponents: string[];
+  missingComponents?: string[];
+  unevaluatedComponents?: string[];
+};
+
 export function classifyAlgorithmFamily(algorithm: string): string;
 
 export type ClassicalTransitionResult = {

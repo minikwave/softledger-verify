@@ -13,6 +13,9 @@ import {
   PQC_ALGORITHM_PINS,
   VCWG_QUANTUM_RESISTANT_CRYPTOSUITES,
   JOSE_COMPOSITE_SIGS_DRAFT_07,
+  PQC_REFERENCE_DOCS,
+  COMPOSITE_SIGNATURE_VERDICT,
+  evaluateCompositeSignature,
 } from "../src/pqc-transition-guard.js";
 
 const vectors = JSON.parse(
@@ -135,4 +138,53 @@ test("algorithm family classification separates composite labels from bare curve
   assert.equal(classifyAlgorithmFamily("ML-DSA-65"), "POST_QUANTUM_ML_DSA");
   assert.equal(classifyAlgorithmFamily("ML-KEM-768"), "POST_QUANTUM_OTHER");
   assert.equal(classifyAlgorithmFamily("BLS12-381"), "UNKNOWN");
+});
+
+test("RFC 9964 is the fixed ML-DSA JOSE/COSE reference and the drafts stay watched, not fixed", () => {
+  assert.equal(PQC_REFERENCE_DOCS.rfc9964.id, "RFC 9964");
+  assert.equal(PQC_REFERENCE_DOCS.rfc9964.published, "2026-05");
+  assert.equal(PQC_REFERENCE_DOCS.rfc9964.role, "FIXED_REFERENCE");
+  assert.deepEqual([...PQC_REFERENCE_DOCS.rfc9964.algorithms], ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]);
+  assert.match(PQC_REFERENCE_DOCS.rfc9964.url, /rfc-editor\.org\/rfc\/rfc9964\.html$/);
+  assert.equal(PQC_REFERENCE_DOCS.coseDilithiumWatch.role, "WATCH_ONLY");
+  assert.equal(PQC_REFERENCE_DOCS.coseDilithiumWatch.lastDraftRevision, "11");
+  assert.equal(PQC_REFERENCE_DOCS.coseDilithiumWatch.publishedAs, "RFC 9964");
+  assert.equal(PQC_REFERENCE_DOCS.joseCompositeSigs07.role, "WATCH_ONLY");
+  assert.equal(PQC_REFERENCE_DOCS.joseCompositeSigs07.expires, "2027-05-27");
+  assert.equal(PQC_REFERENCE_DOCS.rfc10073.profile, "X.509");
+  assert.equal(PQC_REFERENCE_DOCS.rfc10082.profile, "CMS");
+  assert.equal(PQC_REFERENCE_DOCS.rfc10073.published, "2026-11");
+  assert.equal(PQC_REFERENCE_DOCS.rfc10082.published, "2026-11");
+  assert.match(vectors.source.references, /RFC 9964/);
+});
+
+test("a composite signature is valid only when both component signatures are VALID", () => {
+  assert.equal(vectors.compositeVerdicts.length, 6);
+  for (const vector of vectors.compositeVerdicts) {
+    const result = evaluateCompositeSignature({
+      algorithm: vector.algorithm,
+      components: vector.components,
+    });
+    assert.equal(result.verdict, vector.expect.verdict, vector.id);
+    assert.equal(result.reason, vector.expect.reason, vector.id);
+    assert.equal(result.valid, vector.expect.valid, vector.id);
+    assert.equal(result.valid, result.verdict === COMPOSITE_SIGNATURE_VERDICT.VALID, vector.id);
+  }
+  const oneBad = evaluateCompositeSignature({
+    algorithm: "ML-DSA-44-ES256",
+    components: [
+      { type: "PQ", status: "VALID" },
+      { type: "TRADITIONAL", status: "INVALID" },
+    ],
+  });
+  assert.deepEqual(oneBad.failedComponents, ["TRADITIONAL"]);
+  const bothUnknown = evaluateCompositeSignature({
+    algorithm: "ML-DSA-44-ES256",
+    components: [
+      { type: "PQ", status: "UNKNOWN" },
+      { type: "TRADITIONAL", status: "INVALID" },
+    ],
+  });
+  assert.equal(bothUnknown.verdict, "INVALID");
+  assert.equal(evaluateCompositeSignature({}).verdict, "NOT_EVALUABLE");
 });
